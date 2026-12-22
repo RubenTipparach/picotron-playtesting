@@ -21,7 +21,7 @@
 local SF = {}                          -- runtime surfaces
 local NS = 0
 local L, LS = userdata("f64", 1, 400), userdata("f64", 1, 400)     -- light samples
-local F = userdata("f64", 144 * 144)                               -- lit texels
+local F, G = userdata("f64", 144 * 144), userdata("f64", 144 * 144)    -- lit texels; the same, 2^n wide
 local VT, VV = {}, {}                                              -- shape-specific scratch
 local LXM = {[0] = 8, 4, 2}
 MAXDL = 6
@@ -193,20 +193,28 @@ local function relight(s, m, dyn)
 	vt:copy(L, true, 0, 0, 1, 1, LX, n)
 	vt:lerp(0, LX, 1, n - 1, LX)
 	vt:transpose(vv)
-	local cnt, tw = lw * H, TW[m]
+	local rows = H + 1                                   -- (one past the end: an edge can land on it)
+	local cnt, tw = lw * rows, TW[m]
 	F:copy(vv, true, 0, 0, 1, 1, LX, cnt)
 	F:lerp(0, LX, 1, cnt - 1, LX)
 	local so = (s.vo >> m) * tw + (s.uo >> m)
-	F:mul(LUM[s.tex][m], true, so, 0, W, tw, W, H)
-	if dyn then F:min(LIGHT_MAX, true, 0, 0, W * H) end
-	F:add(BASE[s.tex][m], true, so, 0, W, tw, W, H)
+	F:mul(LUM[s.tex][m], true, so, 0, W, tw, W, rows)
+	if dyn then F:min(LIGHT_MAX, true, 0, 0, W * rows) end
+	F:add(BASE[s.tex][m], true, so, 0, W, tw, W, rows)
+	-- tline3d masks u and v with size - 1: the sprite must be 2^n each way
 	local ud = s.ud[m]
 	if not ud then
-		ud = userdata("u8", W, H)
+		local pw, ph = 4, 4
+		while pw < W - LX do pw = pw * 2 end
+		while ph < H do ph = ph * 2 end
+		ud = userdata("u8", pw, ph)
 		s.ud[m] = ud
 		set_spr(SURF_SPR + s.id * 3 + m, ud)
 	end
-	F:convert(ud, 0, 0, W * H)
+	local pw, ph = ud:width(), ud:height()
+	rows = min(rows, ph)
+	G:copy(F, true, 0, 0, min(W, pw), W, pw, rows)
+	G:convert(ud, 0, 0, pw * rows)
 	light_stats.relit = light_stats.relit + 1
 	light_stats.texels = light_stats.texels + W * H
 end
