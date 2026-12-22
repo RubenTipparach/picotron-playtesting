@@ -73,6 +73,16 @@ jobs:
         if: steps.picotron.outputs.available == 'true'
         run: bash scripts/picotron/browser-smoke.sh
 
+      - name: Upload exported carts (pages + smoke screenshots)
+        # Exactly what Pages would publish, for checking a branch build. Never
+        # add picotron_dist/ or .pico_home/ here: artifacts are public.
+        if: always() && steps.picotron.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: carts-dist
+          path: carts-dist/
+          retention-days: 14
+
       - name: Benchmark FPS Render Lab in headless Picotron
         # Real-Picotron cpu/fps per renderer, pose and detail level -> job
         # summary. Informational: never blocks the build or deploy.
