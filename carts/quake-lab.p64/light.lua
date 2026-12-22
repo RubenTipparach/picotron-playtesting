@@ -180,7 +180,7 @@ local function relight(s, m, dyn)
 		else DA:matmul(DI[K], LS, 1, 1, K, n, 0, 0, 0, K, 0, 1) end
 		L:add(LS, true, 0, 0, n)
 	end
-	L:min(dyn and OVERBRIGHT or LIGHT_MAX, true, 0, 0, n)
+	L:min(OVERBRIGHT, true, 0, 0, n)
 	-- samples -> texels: scatter + lerp along v, transpose, scatter + lerp along u
 	local hh, W = lh * LX, lw * LX
 	local H = hh - LX
@@ -199,7 +199,7 @@ local function relight(s, m, dyn)
 	F:lerp(0, LX, 1, cnt - 1, LX)
 	local so = (s.vo >> m) * tw + (s.uo >> m)
 	F:mul(LUM[s.tex][m], true, so, 0, W, tw, W, rows)
-	if dyn then F:min(LIGHT_MAX, true, 0, 0, W * rows) end
+	F:min(LIGHT_MAX, true, 0, 0, W * rows)
 	F:add(BASE[s.tex][m], true, so, 0, W, tw, W, rows)
 	-- tline3d masks u and v with size - 1: the sprite must be 2^n each way
 	local ud = s.ud[m]

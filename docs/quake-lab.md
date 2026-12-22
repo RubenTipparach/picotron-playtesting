@@ -24,10 +24,10 @@ The palette is 8 material ramps x 8 shades: colour = `ramp*8 + shade`. Ramps 6
 Moving-light rebuilds are capped (`RELIT_BUDGET`): past it surfaces refresh every
 2nd or 3rd frame.
 
-**Cost** (320x180, real runtime, 100% = the 60 fps budget): most views 45-100%,
-the great hall ~105-120%, a rocket crossing it up to ~210%. With a bot playing,
-83-88% of frames fit in 60 fps; the rest run at 30 with game speed unchanged.
-Memory ~22 MB of Picotron's 32.
+**Cost** (320x180, real runtime, 100% = the 60 fps budget): most views 25-90%,
+the great hall ~100-120%, a rocket or explosion up to ~200%. With a bot playing,
+89-98% of frames fit in 60 fps (70-90% at 480x270); the rest run at 30 with game
+speed unchanged. Memory ~25 MB of Picotron's 32.
 
 Known gaps: walls do not muffle sound, only quieten it; moving lights cast no shadows on the world (as in Quake);
 mesh shadows land on flat floor only.
@@ -38,9 +38,25 @@ mesh shadows land on flat floor only.
 python3 tools/quake-lab/compile.py
 ```
 
-compiles `carts/quake-lab.map` (edit it in TrenchBroom). `light` and `torch`
+compiles `carts/quake-lab.map` (edit it in TrenchBroom, ~20 s). `light` and `torch`
 entities take `light` (radius) and `style` (0 steady, 1-2 torch, 3 lava, 4
 failing, 5 arcane). `gen_level.py` only seeds the .map and overwrites it.
+
+**Textures and UVs.** `textures.py` draws the world textures from height maps, at
+2 units a texel: `wall_*` are 256 units tall and stand on the floor (plinth or
+kick plate at the bottom, cornice at the top); `trim` holds strips for 8, 16 and
+32 unit high faces plus a tread plate; `pillar`, `post`, `tomb`, `step`, `tread`,
+`rune` are made to fit one face. The map is Valve 220, so each face carries its
+own axes: `uv()` in `gen_level.py` sets them, TrenchBroom's face inspector edits
+them. Any alignment, scale or rotation compiles: faces are cut where their own u
+or v crosses a multiple of 128 texels. Finer scales cost more texels to relight.
+
+**Lightmaps.** `bake.py` traces every light sample (one per 8 texels) against the
+brushes: soft shadows, one bounce (lava glows as an area), ambient occlusion from
+the worldspawn key `_ambient`. The sum is tone mapped so lit rooms keep their
+shape. One layer per flicker style; layers too weak to be seen flickering fold
+into the steady one, which is what keeps most walls from being relit. Monsters
+and props move, so they are lit per vertex, live.
 
 ```bash
 python3 tools/quake-lab/gen_models.py --preview /tmp/models.png
@@ -74,6 +90,11 @@ PICOTRON_BIN=<bin> scripts/picotron/run-native.sh carts/quake-lab.p64 tools/quak
   both directions sorts left from right by itself.
 - Its cost grows with the span written *so far in that call*: batch ~8 quads per
   call, not a whole mesh. Rows clipped off the start of the buffer are charged.
+- `tline3d` masks u and v with the sprite's size - 1, whatever 0x5534 says: a
+  sprite that is not 2^n each way comes out scrambled.
+- The web player takes the cart as one string on a 1 MB stack: a big cart (~500 KB
+  rom) crashes the tab at boot. `build-cart.sh` patches the page
+  (`tools/picotron/patch_export.py`).
 - `tline3d` flag `0x300` with +0.5 on x and y matches lerp's sampling.
 - `matmul` steps m1's rows by m1's *width*: a list of 4x3 matrices must live in a
   3-wide userdata. Give it an output: with nil it did not batch.

@@ -270,8 +270,21 @@ local function draw_poly(q)
 	local sl, id, s = q[1], q[3], q[4]
 	local minw, maxw = BB:get(4, sl, 2)
 	local whole = minw > 0 and maxw <= INV_NEAR
-	npoly = npoly + 1
 	local spr, mip = LAVA_SPR, 0
+	if not whole then                                -- off to one side, or all behind? (the batch can't tell)
+		local r, ax, ay = sl * 4, CX / FOCAL, CY / FOCAL
+		local lf, rt, up, dn, nr = true, true, true, true, true
+		for k = 1, 4 do
+			local x, y, z = C:get(0, r + k - 1, 3)
+			local zx, zy = z * ax, z * ay
+			qx[k], qy[k], qz[k] = x, y, z
+			lf, rt = lf and x < -zx, rt and x > zx
+			dn, up = dn and y < -zy, up and y > zy
+			nr = nr and z < NEAR
+		end
+		if lf or rt or up or dn or nr then return end
+	end
+	npoly = npoly + 1
 	if q[5] then
 		if s.tex == SKY_TEX then draw_sky(polys[q[2]], clock) return end
 		if not lava_seen then lava_update(clock) lava_seen = true end
@@ -298,7 +311,6 @@ local function draw_poly(q)
 	else
 		for k = 0, 3 do
 			local r = sl * 4 + k
-			qx[k + 1], qy[k + 1], qz[k + 1] = C:get(0, r, 3)
 			qu[k + 1], qv[k + 1] = VP:get(3, r, 2)
 		end
 		clip_and_fill(4, spr, 1)
