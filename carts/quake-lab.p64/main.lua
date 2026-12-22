@@ -8,10 +8,11 @@
 	  mesh.lua    skinned, lit meshes and their shadows, batched
 	  bsp.lua     PVS + BSP world renderer
 	  world.lua   collision
-	  level/art/models.lua   generated (tools/quake-lab/)
+	  sound.lua   sampled sound on the synth, placed in 3D
+	  level/art/models/sounds.lua   generated (tools/quake-lab/)
 
 	WASD move, mouse (click to lock) or arrows look, click/ctrl fire, space
-	jump, 1/2 weapon, L lantern, V resolution, H stats, R restart
+	jump, 1/2 weapon, L lantern, V resolution, H stats, M mute, R restart
 ]]
 
 include("level.lua")
@@ -22,6 +23,8 @@ include("light.lua")
 include("world.lua")
 include("bsp.lua")
 include("mesh.lua")
+include("sounds.lua")
+include("sound.lua")
 
 local EYE, RAD, BODY = 46, 14, 56
 local GRAV, JUMP, SPEED = 800 / 3600, 270 / 60, 300 / 60       -- per 1/60 s frame
@@ -70,6 +73,7 @@ function _init()
 	print("LIGHTING THE TORCHES...", SW / 2 - 58, SH / 2 - 4, 37)
 	flip()
 	world_init()
+	sound_init()
 	gfx_init()
 	light_init()
 	bsp_init()
@@ -96,11 +100,19 @@ local function set_anim(m, a)
 	end
 end
 
+-- a monster's voice; quiet = not if it is already making a noise
+local function mob_snd(m, what, vol, quiet)
+	if quiet and tick < (m.hush or 0) then return end
+	m.hush = tick + 24
+	snd(m.def.model .. "_" .. what, vol, nil, m.x, m.y, m.z + 50)
+end
+
 local function hurt_mob(m, dmg, kx, ky)
 	if m.hp <= 0 then return end
 	m.hp = m.hp - dmg
 	puff(m.x, m.y, m.z + 40, 5, 9, 2, 32)
 	if m.st == "idle" then m.st = "chase" end
+	mob_snd(m, m.hp <= 0 and "death" or "pain", 1, m.hp > 0)
 	if m.hp <= 0 then
 		m.st = "dead"
 		player.kills = player.kills + 1
@@ -116,13 +128,17 @@ end
 local function hurt_player(dmg)
 	if player.hp <= 0 or god then return end
 	player.hp = max(0, player.hp - dmg)
+	if player.hp <= 0 then
+		say("you died - press R")
+		snd("death", 1, 1)
+	elseif hurt_t < 4 then snd("pain", 0.9, 1) end
 	hurt_t = 14
-	if player.hp <= 0 then say("you died - press R") end
 end
 
 local function explode(x, y, z)
 	add(booms, {x = x, y = y, z = z, t = 0})
 	puff(x, y, z, 6, 16, 4.5, 40)
+	snd("explosion", 1.2, nil, x, y, z)
 	shake = max(shake, 10)
 	for m in all(mobs) do
 		local dx, dy, dz = m.x - x, m.y - y, m.z + 30 - z
@@ -151,6 +167,8 @@ function fire()
 	if p.cd > 0 or p.hp <= 0 then return end
 	local w = WEAPON[p.gun]
 	if p[w.ammo] <= 0 then
+		snd("noammo", 0.8, 0)
+		p.cd = 20
 		if p.gun == 2 then p.gun = 1 end
 		return
 	end
@@ -158,6 +176,7 @@ function fire()
 	p.cd, kick, flash_t = w.rate, 1, 5
 	local fx, fy, fz = aim()
 	local ex, ey, ez = p.x, p.y, p.z + p.eye
+	snd(p.gun == 2 and "launcher" or "shotgun", 0.9, 0)
 	if p.gun == 2 then
 		add(shots, {kind = "rocket", x = ex + fx * 14 - fy * -4, y = ey + fy * 14 + fx * -4, z = ez - 6 + fz * 14, vx = fx * 11, vy = fy * 11, vz = fz * 11, yaw = p.yaw, pitch = p.pitch, t = 0, mine = true})
 		return
@@ -182,8 +201,11 @@ function fire()
 		if best then hits[best] = (hits[best] or 0) + 1 end
 	end
 	local any = false
-	for m, n in pairs(hits) do any = true hurt_mob(m, n * 9, fx * n, fy * n) end
-	if not any then puff(wx, wy, wz, 0, 6, 1.6, 20) end
+	for m, n in pairs(hits) do any = true snd("flesh", 0.7, nil, m.x, m.y, m.z + 40) hurt_mob(m, n * 9, fx * n, fy * n) end
+	if not any then
+		puff(wx, wy, wz, 0, 6, 1.6, 20)
+		snd("ricochet", 0.6, nil, wx, wy, wz)
+	end
 end
 
 local function control()
@@ -206,7 +228,7 @@ local function control()
 	if key("down") then p.pitch = max(-0.2, p.pitch - 0.005) end
 	if keyp("1") then p.gun = 1 end
 	if keyp("2") and p.has[2] then p.gun = 2 end
-	if keyp("l") then lantern = not lantern end
+	if keyp("l") then lantern = not lantern snd("noammo", 0.5, 2) end
 	if p.hp > 0 and (fired or key("ctrl") or key("z")) then fire() end
 	local f = (key("w") and 1 or 0) - (key("s") and 1 or 0)
 	local s = (key("d") and 1 or 0) - (key("a") and 1 or 0)
@@ -233,7 +255,7 @@ local function move_player(f, s, jump)
 		local a = min(max(0, cap - along), p.ground and SPEED * 0.17 or 0.8)
 		p.vx, p.vy = p.vx + wx * a, p.vy + wy * a
 	end
-	if jump and p.ground then p.vz = JUMP p.ground = false end
+	if jump and p.ground then p.vz = JUMP p.ground = false snd("jump", 0.7, 1) end
 	local ox, oy = p.x, p.y
 	slide(p, p.vx, p.vy, RAD, BODY)
 	p.vx, p.vy = p.x - ox, p.y - oy
@@ -250,6 +272,7 @@ local function move_player(f, s, jump)
 		p.z = p.z + p.vz
 		if p.z <= fl then
 			if p.vz < -9 then hurt_player(8) end
+			if p.vz < -2.5 then snd("land", min(1, -p.vz / 8), 2) end
 			kick = max(kick, min(0.4, -p.vz * 0.05))
 			p.z, p.vz, p.ground = fl, 0, true
 		elseif p.z + BODY > ce then p.z, p.vz = ce - BODY, min(0, p.vz) end
@@ -257,9 +280,13 @@ local function move_player(f, s, jump)
 	local want = p.hp > 0 and EYE or 12
 	p.eye = p.eye + (want - p.eye) * 0.18
 	v = sqrt(p.vx * p.vx + p.vy * p.vy)
-	if p.ground then p.bob = p.bob + v * 0.0045 end
+	if p.ground then
+		local b = p.bob
+		p.bob = b + v * 0.0045
+		if flr(b * 2) ~= flr(p.bob * 2) and v > 1.5 then snd("step", 0.6, 2) end        -- twice a bob
+	end
 	p.speed = v
-	if p.z < -30 and p.z > -44 and tick % 12 == 0 then hurt_player(12) end            -- lava
+	if p.z < -30 and p.z > -44 and tick % 12 == 0 then hurt_player(12) snd("sizzle", 0.8, 2) end            -- lava
 	for i in all(items) do
 		if abs(i.x - p.x) < 28 and abs(i.y - p.y) < 28 and abs(i.z - p.z) < 60 and p.hp > 0 then
 			local k = i.kind
@@ -267,6 +294,7 @@ local function move_player(f, s, jump)
 			elseif k == "shells" then p.shells = p.shells + 15 say("15 shells")
 			elseif k == "rockets" then p.rockets = p.rockets + 5 say("5 rockets")
 			else p.has[2] = true p.gun = 2 p.rockets = p.rockets + 5 say("rocket launcher") end
+			snd(k == "health" and "health" or k == "launcher" and "weapon" or "ammo", 0.9, 2)
 			del(items, i)
 		end
 		::skip::
@@ -289,7 +317,7 @@ local function update_mob(m)
 		m.sees = p.hp > 0 and dist < 900 and trace(m.x, m.y, m.z + 50, p.x, p.y, p.z + 40, 22)
 	end
 	if m.st == "idle" then
-		if m.sees and dist < 640 then m.st = "chase" set_anim(m, "walk") end
+		if m.sees and dist < 640 then m.st = "chase" set_anim(m, "walk") mob_snd(m, "sight", 1) end
 		return
 	end
 	if m.st == "pain" then
@@ -305,13 +333,17 @@ local function update_mob(m)
 		if not m.struck and t >= d.hit_at then
 			m.struck = true
 			if d.model == "knight" then
-				if dist < d.range + 16 and abs(p.z - m.z) < 50 then hurt_player(14) end
+				if dist < d.range + 16 and abs(p.z - m.z) < 50 and p.hp > 0 then
+					hurt_player(14)
+					snd("clang", 0.7, nil, m.x, m.y, m.z + 40)
+				end
 			else
 				local c, s = cos(m.yaw), -sin(m.yaw)
 				local x, y, z = m.x + c * 34, m.y + s * 34, m.z + 48
 				local tx, ty, tz = p.x - x, p.y - y, p.z + 34 - z
 				local l = sqrt(tx * tx + ty * ty + tz * tz) / 6
 				add(shots, {kind = "bolt", x = x, y = y, z = z, vx = tx / l, vy = ty / l, vz = tz / l, t = 0})
+				snd("cast", 1, nil, x, y, z)
 			end
 		end
 		if t >= 1 then m.st, m.cool = "chase", d.model == "knight" and 10 or 70 set_anim(m, "walk") end
@@ -324,12 +356,14 @@ local function update_mob(m)
 	if m.sees and dist < d.range and m.cool == 0 and off < 0.09 then
 		m.st, m.struck = "attack", false
 		set_anim(m, "attack")
+		snd(d.model == "knight" and "swing" or "charge", 0.8, nil, m.x, m.y, m.z + 44)
 		return
 	end
 	if dist < d.range * 0.6 and d.model == "warlock" and m.sees then return end
 	if dist > 34 then
 		local c, s = cos(m.yaw) * d.speed, -sin(m.yaw) * d.speed
 		local moved = slide(m, c, s, d.rad, d.h, 24)
+		if d.model == "knight" and (tick + m.mt * 5) % 22 == 0 and dist < 700 then snd("clank", 0.7, nil, m.x, m.y, m.z) end
 		if not moved and not m.dodge then m.dodge, m.dodge_yaw = 30, (want + rnd({-0.2, 0.2, 0.3, -0.3})) % 1 end
 		local fl = space_at(m.x, m.y, m.z, d.rad, d.h)
 		if fl > -900 then m.z = m.z + mid(-4, fl - m.z, 6) end
@@ -359,7 +393,10 @@ local function update_shot(s)
 		end
 		if hit or s.t > 400 then
 			del(shots, s)
-			if s.mine then explode(s.x, s.y, s.z) else puff(s.x, s.y, s.z, 7, 12, 2.5, 26) end
+			if s.mine then explode(s.x, s.y, s.z) else
+				puff(s.x, s.y, s.z, 7, 12, 2.5, 26)
+				snd("bolt_hit", 0.9, nil, s.x, s.y, s.z)
+			end
 			return
 		end
 		s.x, s.y, s.z = nx, ny, nz
@@ -373,11 +410,13 @@ function _update()
 	if keyp("v") then set_mode(mode_i % #MODES + 1) end
 	if keyp("h") then show_stats = not show_stats end
 	if keyp("r") then reset_game() end
+	if keyp("m") then sound_on = not sound_on say(sound_on and "sound on" or "sound off") end
 	local f, s, j = control()
 	move_player(f, s, j)
 	player.cd = max(0, player.cd - 1)
 	flash_t, hurt_t = max(0, flash_t - 1), max(0, hurt_t - 1)
 	kick, shake = kick * 0.86, shake * 0.88
+	sound_update(player, torches)
 	for m in all(mobs) do update_mob(m) end
 	for i = #shots, 1, -1 do update_shot(shots[i]) end
 	for i = #booms, 1, -1 do

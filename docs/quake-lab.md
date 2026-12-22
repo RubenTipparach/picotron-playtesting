@@ -6,7 +6,7 @@ monsters. FPS Render Lab is untouched and stays as the older baseline.
 
 **Controls:** WASD, mouse (click to lock) or arrows, click / ctrl fire, space
 jump, 1/2 weapon, L lantern, V resolution (320x180, 240x135, 480x270), H stats,
-R restart.
+M mute, R restart.
 
 ## How a frame works
 
@@ -16,6 +16,7 @@ R restart.
 | Light | `light.lua` | Quake's surface cache, relit live. Each surface's texture = albedo x light + ramp. Light = baked layers (one per flicker *style*, so flickering torches keep shadows) + moving lights, `(1 - d2/r2)^2`, one `matmul` for all samples. Overbright: light may exceed 1x, clamped after the texture. |
 | Meshes | `mesh.lua` | Pose blend, 2-bone skinning, N.L per vertex, projection, culling, depth sort: all batched, no per-vertex or per-polygon Lua. |
 | Shadows | `mesh.lua` | The posed mesh flattened along its strongest light into a 64x64 mask, laid on the floor through a darkening colour table. |
+| Sound | `sound.lua` | 27 sampled effects and 3 ambient loops, placed by distance and pan. The synth has no sample player, but a wavetable entry can be 32768 points long: an oscillator at pitch 0 on it is a 16.7 kHz one. |
 
 The palette is 8 material ramps x 8 shades: colour = `ramp*8 + shade`. Ramps 6
 (fire) and 7 (arcane) are emissive and ignore light.
@@ -28,10 +29,10 @@ the great hall ~105-120%, a rocket crossing it up to ~210%. With a bot playing,
 83-88% of frames fit in 60 fps; the rest run at 30 with game speed unchanged.
 Memory ~22 MB of Picotron's 32.
 
-Known gaps: no sound; moving lights cast no shadows on the world (as in Quake);
+Known gaps: walls do not muffle sound, only quieten it; moving lights cast no shadows on the world (as in Quake);
 mesh shadows land on flat floor only.
 
-## Regenerating the data (`level.lua`, `models.lua`, `art.lua` are generated)
+## Regenerating the data (`level.lua`, `models.lua`, `art.lua`, `sounds.lua` are generated)
 
 ```bash
 python3 tools/quake-lab/compile.py
@@ -49,6 +50,10 @@ python3 tools/quake-lab/gen_models.py --preview /tmp/models.png
 python3 tools/quake-lab/gen_art.py --sheet /tmp/art.png
 ```
 
+```bash
+python3 tools/quake-lab/gen_sounds.py --preview /tmp/sounds.wav
+```
+
 ## Testing in the real runtime
 
 `scripts/picotron/run-native.sh` boots a cart in the real binary under Xvfb with
@@ -60,6 +65,7 @@ PICOTRON_BIN=<bin> scripts/picotron/run-native.sh carts/quake-lab.p64 tools/quak
 
 `shots.lua`: screenshots + frame cost at fixed poses (`SHOT_POSES` to override).
 `soak.lua`: a bot plays; reports the cost distribution, memory, any error.
+`sounds.lua`: plays every effect; record it with SDL's disk audio driver (see the file).
 
 ## 0.3.0e facts found the hard way
 
@@ -73,4 +79,13 @@ PICOTRON_BIN=<bin> scripts/picotron/run-native.sh carts/quake-lab.p64 tools/quak
   3-wide userdata. Give it an output: with nil it did not batch.
 - `blit` from a userdata onto itself dropped a tile; use separate ones.
 - No `pcall`/`xpcall`; `cocreate`/`coresume` catches errors.
+- **`note()` never sets a channel's audio base address.** On a channel that has not
+  played an `sfx()` it is 0: instruments are read out of screen memory, which is noise
+  at best and can crash Picotron (a pixel that spells "echo node" clears a null
+  buffer). Play an empty track with `sfx(n, ch)` first, as `start()` in `sound.lua`.
+- Custom wavetables: 1024 samples per cycle, up to `w_bits` 15, and a triggered
+  oscillator starts half way through the entry.
+- Node parameter flags: 1 add to parent, 2 multiply, 4 envelope. 6 with an empty
+  envelope is silence.
+- `SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=x.raw` records Picotron (s16, stereo, 44.1 kHz).
 - Memory is capped: cache decoded data with a limit.
