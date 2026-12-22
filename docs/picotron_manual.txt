@@ -2,7 +2,7 @@
     Picotron User Manual
 ====================================================================================================
 
-Picotron v0.3.0d
+Picotron v0.3.0e
 https://www.picotron.net
 (c) Copyright 2022~26 Lexaloffle Games LLP
 Author: Joseph White // hey@lexaloffle.com
@@ -33,9 +33,23 @@ Latest version of this manual: https://www.lexaloffle.com/picotron.php?page=reso
     Display:  480x270 / 240x135 64 definable colours
     Graphics: Blend tables, tline3d, stencil clipping
     Audio:    64-node synth and 8-channel tracker
-    Code:     Lua 5.4 w/ PICO-8 compatability features
+    Code:     Lua 5.4 w/ PICO-8 compatibility features
     CPU:      8M Lua vm insts / second
     Cart:     .p64.png (256k) / .p64 ("unlimited")
+
+:: Special Features
+
+    Picotron follows the design ethos of PICO-8 (built in tools and support for rapid design 
+    loops), but also provides more advanced features that allow it to function as a general 
+    workstation environment:
+
+    - Multiple processes // each one is a sandbox-able Lua thread with up to 32MB of RAM
+    - Userland Tools: every tool in Picotron is written in userland and can be replaced
+    - Userdata: is a general purpose data type used for things like sprites and map data
+    - POD Files: a flexible format that allows storing Lua objects directly to disk
+    - Desktop Environment: cartridges can run fullscreen or as windowed programs
+    - podnet: Publicly readable user-wise storage that is also published to podnet.flp.io
+    - Anywhen: automatic file and folder versioning
 
 ====================================================================================================
     Getting Started
@@ -146,8 +160,8 @@ Adding Graphics
 
     camera(x - 240, y - 135)
 
-    To create more complex words with multiple map files and layers and sprite banks, see the @{Map 
-    Editor}, @Map api and @{Sprite Indexes}.
+    To create more complex worlds with multiple map files and layers and sprite banks, see the 
+    @{Map Editor}, @Map api and @{Sprite Indexes}.
 
 ----------------------------------------------------------------------------------------------------
 Adding Sound and Music
@@ -160,7 +174,7 @@ Adding Sound and Music
     4 ticks per row) for creating  sound effects. Adjust the SPD value (at the top right) by 
     clicking and dragging it or by using the mousewheel while hovering over the value.
 
-    The new sound effect can now be played wile the cart is running using the @sfx() function. Try 
+    The new sound effect can now be played while the cart is running using the @sfx() function. Try 
     the following at the end of _update to  play the sound when the X button is pressed:
 
     if (btnp(5)) sfx(0)
@@ -297,9 +311,15 @@ Drive Storage
     OSX:     /Users/Yourname/Library/Application Support/Picotron/picotron_config.txt
     Linux:   ~/.lexaloffle/Picotron/picotron_config.txt
 
-    The default configuration:
+    The default configuration is a single line:
 
     mount / C:/Users/Yourname/AppData/Roaming/Picotron/drive
+
+    The default host desktop path (e.g. where screenshots are saved with ctrl-6) is {Default Host 
+    User Desktop}/picotron_desktop. To specify a different host desktop path, add a line with the 
+    "desktop" directive:
+
+    desktop /my/preferred/desktop/path
 
     From inside Picotron, any folder in the file navigator can be opened in a regular non-Picotron 
     file browser with "View in Host OS", or by typing "folder" from terminal.  Picotron's filenav 
@@ -342,7 +362,7 @@ Custom Commands
 
     The present working directory when a program starts is the same directory as the program's 
     entry point (e.g. where main.lua is, or where the stand-alone Lua file is). This is normally 
-    not desireable for commandline programs, which can instead change to the directory the command 
+    not desirable for commandline programs, which can instead change to the directory the command 
     was issued from using env().path. For example:
 
     cd(env().path)
@@ -366,11 +386,11 @@ Keyboard Layout
 
     store("/appdata/system/keycodes.pod", {a="q",z="w",q="a",w="z",m=";",[";"]=",",[","]="m"})
 
-    Note: you probably do not need need to do this! The default layout should work in most cases. 
-    Raw scancodes themselves can also be remapped in a similar way using 
-    /appdata/system/scancodes.pod, but is also normally not needed. The raw mapping is used in 
-    situations where the physical location  of the key matters, such as the piano-like keyboard 
-    layout in the tracker. See /system/lib/events.lua  for more details.
+    Note: you probably do not need to do this! The default layout should work in most cases. Raw 
+    scancodes themselves can also be remapped in a similar way using /appdata/system/scancodes.pod, 
+    but is also normally not needed. The raw mapping is used in situations where the physical 
+    location  of the key matters, such as the piano-like keyboard layout in the tracker. See 
+    /system/lib/events.lua  for more details.
 
     :: Controller Keys
 
@@ -416,8 +436,8 @@ Keyboard Layout
 
     BBS carts can still be used to access any file on the drive when there is clear intent: via the 
     filenav file  chooser, when loading/saving carts, or when using the open command. In each of 
-    these cases, the sandoxed view of the file system is expanded to include the requested file(s). 
-    For more technical details, see @{File Sandboxing}.
+    these cases, the sandboxed view of the file system is expanded to include the requested 
+    file(s). For more technical details, see @{File Sandboxing}.
 
     The advantages of using BBS carts directly without unsandboxing them:
 
@@ -484,7 +504,7 @@ Keyboard Layout
 Anywhen Paths
 ----------------------------------------------------------------------------------------------------
 
-    Paths on the local drive can be appened with "/@/" to access a list of days that the path 
+    Paths on the local drive can be appended with "/@/" to access a list of days that the path 
     changed (yyyy-mm-dd), and a version of that file or folder at each point in time 
     (hh:mm:ss.ext). All times are GMT.
 
@@ -672,8 +692,9 @@ Exporting Binary Executables
     This allows the cartridge's window and the host window to be one and the same thing. There is 
     no boot sequence, desktop, pause menu or message bar. When the program is finished, the host 
     window immediately closes. Only a single userland process (4) can run in such an export, so 
-    features like open() and chooser() are also not available. Runtime errors also cause the window 
-    to close immediately, but the  error is still logged to {picotron home}/exp/shared/log.txt.
+    features like @open() and @chooser()  are also not available. Runtime errors also cause the 
+    window to close immediately, but the error is still  logged to {picotron 
+    home}/exp/shared/log.txt.
 
     The virtual window resolution can be any size within Picotron limits, but may not change during 
     runtime. The host window is resizeable and fullscreenable (alt+enter) as usual. Settings like 
@@ -810,8 +831,8 @@ Using External Editors
     editors). To check which files inside the currently loaded cartridges have changed in the .p64 
     file on disk, use the info command.
 
-    When editing a .p64 file directly, the binary data files (.pogfx etc) are all stored at the 
-    end, and should be left unmodified so that the cartridge format remains valid.
+    When editing a .p64 file directly, the binary data files (.gfx etc) are all stored at the end, 
+    and should be left unmodified so that the cartridge format remains valid.
 
 ====================================================================================================
 GFX Editor
@@ -857,7 +878,7 @@ GFX Tools
     PENCIL   Draw single pixels
     BRUSH    Draw using a fill pattern and brush shape
     LINE     Draw a line      // SHIFT to snap closest axis, diagonal, or 2:1 slope
-    RECT     Draw a rectange  // SHIFT to snap to a square
+    RECT     Draw a rectangle // SHIFT to snap to a square
     ELLIPSE  Draw an elipse   // SHIFT to snap to a circle
     BUCKET   Fill an area
     STAMP    Stamp a copy of the clipboard at the cursor
@@ -906,8 +927,8 @@ Map Editor
 
     To select a single tile (e.g. to flip it), use the picker tool (crosshair icon) or hold S  for 
     the section tool and use right mouse button. For larger selections, hold S and click and drag 
-    with either mouse button. When there is no selection (press ENTER to de-deselect), F, V, R can  
-    also be used to set the bits on the curret item before it is placed.
+    with either mouse button. When there is no selection (press ENTER to deselect), F, V, R can  
+    also be used to set the bits on the current item before it is placed.
 
     Sprites can be selected from any files in gfx/ that start with a number and thus assigned 
     @{Sprite Indexes}.  Use the left and right arrow buttons above the sprite navigator to switch 
@@ -1044,7 +1065,7 @@ Instrument Editor
     buffers and  panning position. FX nodes that are attached to ROOT are also split into 2 
     separate nodes during playback:  one to handle each channel. This can give a much richer sound 
     and movement between channels, at the cost of such FX nodes costing double towards the channel 
-    maximum (8) and global maxmimum (64).
+    maximum (8) and global maximum (64).
 
 ----------------------------------------------------------------------------------------------------
 Instrument Nodes
@@ -1094,7 +1115,7 @@ Instrument Nodes
 
         Similar to FM, but instead of modulating frequency, RING MOD modulates amplitude: the 
         result of this oscillator is multiplied by its parent. At low frequencies, this is 
-        perceived as fluctuation in the parent's volume and gives a temelo-like effect.
+        perceived as fluctuation in the parent's volume and gives a tremolo-like effect.
 
         // The name "ring" comes from the original implementation in analogue circuits, which uses 
         a  ring of diodes.
@@ -1121,7 +1142,7 @@ Instrument Nodes
         VOL    The relative volume of the duplicated siginal. 255 means no decay at all (!)
 
         A global maximum of 16 echo nodes can be active at any one time. Echo only applies while 
-        the instrument is active; swtiching to a different instrument on a given channel resets the 
+        the instrument is active; switching to a different instrument on a given channel resets the 
         echo buffer.
 
 :: SHAPE FX
@@ -1143,7 +1164,7 @@ Envelopes
     Envelopes (on the right of the instrument designer) can be used to alter the value of a node 
     parameter over time.  For example, an oscillator might start out producing a triangle wave and 
     then soften into a sine wave over 1 second.  This is achieved by setting an upper and lower 
-    value for the WAVE knob (see @Node_Parameters), and then assigning an evelope  that moves the 
+    value for the WAVE knob (see @Node_Parameters), and then assigning an envelope  that moves the 
     parameter within that range over time.
 
     To assign an envelope to a particular node parameter, drag the "ENV-n" label and drop it onto 
@@ -1283,7 +1304,7 @@ Track Editor
      b slow arp: 8 ticks (pitch0, pitch1)
      n nimble arp: 2 ticks (pitch0, pitch1)
      o ornament (pitch0, ticks)
-     t tremelo (speed, depth)
+     t tremolo (speed, depth)
      w wibble (speed, depth) // v + t
      r retrigger (every n ticks)
      d delayed trigger (after n ticks)
@@ -1308,7 +1329,7 @@ Track Editor
 
     Ornament pitches work the same way, but alternates between only two notes and uses the second 
     parameter as a tick speed. When the ornament pitch offset is 0, silence is generated instead 
-    for those ticks. They can be used to implement things like trills, grace notes, swung accepts 
+    for those ticks. They can be used to implement things like trills, grace notes, swung accents 
     and other forms of articulation.
 
     All of the arpeggio commands a,b,m,n,o have an uppercase counterpart (A,B,M,N,O) that behaves 
@@ -1345,7 +1366,7 @@ Pattern Editor
     loop1 (left arrow):  loop back to loop0 after finishing this pattern
     stop  (square):      stop playing after this pattern has completed
 
-    Tracks within the same pattern have different can lengths and play at different speeds. The 
+    Tracks within the same pattern can have different lengths and play at different speeds. The 
     duration of the pattern is taken to be the duration (spd * length) of the left-most, 
     non-looping track.
 
@@ -1390,6 +1411,12 @@ Pattern Editor
 
     Numbers can be either doubles or 64-bit integers, and are converted automatically between the 
     two when needed.
+
+:: Picotron Userdata
+
+    The userdata type in standard Lua is an arbitrary memory pointer. Picotron provides a way to 
+    allocate arbitrary blocks of typed data (e.g. a sprite is a 2d block of 8-bit values) and an 
+    API for manipulating them. See the @Userdata API section.
 
 :: Conditionals
 
@@ -1480,8 +1507,8 @@ Pattern Editor
     > a = {11,12,13,14}
     > print(a[2]) -- 12
 
-    For a 0-based array, set the zeroth slot by providing an explicit index: (or use the 
-    @Userdata):
+    For a 0-based array, set the zeroth slot by providing an explicit index: (or use the @Userdata 
+    type):
 
     > a = {[0]=10,11,12,13,14}
 
@@ -1543,7 +1570,7 @@ Pattern Editor
     print(1 != 2) -- true
 
 ----------------------------------------------------------------------------------------------------
-    Program Stucture
+    Program Structure
 ----------------------------------------------------------------------------------------------------
 
     A Picotron program can optionally provide 3 functions:
@@ -1601,6 +1628,20 @@ Pattern Editor
     gfx/31_ending.gfx   7936 ..8191
 
     Sprites can also be manually indexed and retrieved with @set_spr / @get_spr.
+
+    :: Colour Parameters
+
+    Many graphics functions have a colour parameter that can be omitted, in which case the current 
+    draw colour is used. The high bits in the colour parameter can also be used to set the fill 
+    pattern, or modify an operation's behaviour:
+
+    0x0000000ff   primary colour
+    0x00000ff00   secondary colour
+    0x0ffff0000   fill pattern (when next bit is set)
+    0x100000000   set the fill pattern
+    0x200000000   ignore the colour bits and use the existing colour state
+    0x400000000   operation-specific (e.g. skip line draw)
+    0x800000000   operation-specific (invert filled shapes)
 
 
     clip(x, y, w, h, [clip_previous])
@@ -1698,6 +1739,9 @@ Pattern Editor
 
         if col is not specified, the current colour is set to 6.
 
+        The high bits of the col parameter can also be used to set the fill pattern. See: @fillp, 
+        {@Colour Parameters}
+
 
     cls([col])
 
@@ -1751,6 +1795,12 @@ Pattern Editor
                 line(64+cos(t()+i/6)*20, 64+sin(t()+i/6)*20, 8+i)
             end	
         end
+
+        To skip drawing the last pixel, set bit 0x800000000 in the draw colour, or 0x400000000 to 
+        skip drawing that segment altogether.
+
+        When y0 == y1, line() uses a fast code path which costs significantly less cpu for long 
+        spans
 
 
     rect(x0, y0, x1, y1, [col])
@@ -1859,7 +1909,7 @@ Pattern Editor
         screen (dx, dy, dw, dh). In both cases, the x and y values are coordinates (in pixels) of 
         the rectangle's top left corner, with a width of w, h.
 
-        s can be either a userdata (type "u8") or a sprite index.
+        s can be either a @Userdata (type "u8") or a sprite index.
 
         Colour 0 drawn as transparent by default (see @palt())
 
@@ -1875,7 +1925,7 @@ Pattern Editor
 
     set_spr(index, ud)
 
-        Get or set the sprite (a 2d userdata object of type "u8") for a given index (0..8191).
+        Get or set the sprite (a 2d @Userdata object of type "u8") for a given index (0..8191).
 
         These functions can be ignored when using the default indexing scheme: (See @{Sprite 
         Indexes})
@@ -1914,6 +1964,11 @@ Pattern Editor
         palt()
         --> black pixels won't be drawn
 
+        The current fill pattern can also be set by any colour parameter by setting bit 0x100000000 
+        to on, and bits 0xffff0000 to a 4x4 pattern:
+
+        circfill(240,135,50,0x184210708)
+
     :: Colour Tables
 
         Colour tables are applied by all graphics operations when each pixel is drawn. Each one is 
@@ -1951,9 +2006,13 @@ Pattern Editor
         into a colour table to get the output colour. Finally, the write mask determines which  
         bits in the output colour will be written to the draw target.
 
-        0x5508  read mask
-        0x5509  write mask
-        0x550a  target mask for sprites
+        (src_col & read_mask) ──┐
+                                ├─> [ 64x64 Colour Table ] ──> (out_val & write_mask) ──> draw_target
+        (dst_col & target_mask) ┘
+         
+        0x5508  read_mask
+        0x5509  write_mask
+        0x550a  target_mask for sprites
         0x550b  target_mask for shapes
 
         The default values are: 0x3f, 0x3f, 0x3f and 0x00. 0x3f means that colour table selection 
@@ -2007,7 +2066,7 @@ Pattern Editor
     Map
 ----------------------------------------------------------------------------------------------------
 
-    A map in Picotron is a 2d userdata of type i16. Each tile value uses 13 bits for the @{Sprite 
+    A map in Picotron is a 2d @Userdata of type i16. Each tile value uses 13 bits for the @{Sprite 
     Indexes},  and 3 bits for orientation:
 
     0x00ff the sprite number within a .gfx file (0..255)
@@ -2122,7 +2181,7 @@ Pattern Editor
         userdata (u8)   -- sprite data
         userdata (i16)  -- map data (coordinates in tiles)
 
-        The src parameter can also be ommited, in which case the current map is used.
+        The src parameter can also be omitted, in which case the current map is used.
 
         Both the dimensions of the map and the tile size must be powers of 2.
 
@@ -2132,8 +2191,10 @@ Pattern Editor
         w0, w1 are used to control perspective and mean 1/z0 and 1/z1. Default values are 1,1  
         (gives a linear interpolation between uv0 and uv1).
 
-        Experimental flags useful for polygon rendering / rotated sprites: 0x100 to skip drawing  
-        the last pixel, 0x200 to perform sub-pixel texture coordinate adjustment.
+        flags is a bitfield useful for polygon rendering / rotated sprites:
+
+        0x100 skip drawing the last pixel
+        0x200 advance u,v coordinates to the first major axis crossing
 
         Unlike @map() or PICO-8's tline, @tline3d() does not support empty tiles: pixels from 
         sprite 0 are always drawn, and there is no p8layers bitfield parameter.
@@ -2143,8 +2204,6 @@ Pattern Editor
         A mask for x,y is observed at peek2(0x5534) for  and peek2(0x5536), and can be used to loop 
         x,y within powers of 2. The values in memory are treated as unsigned uint16's taken to be 
         the width and height to loop.
-
-    0x5530
 
         :: tline3d CPU
 
@@ -2186,7 +2245,7 @@ Pattern Editor
 
         Negative offsets can be used to delay before playing.
 
-        When the sfx is looping, length still means the number of (posisbly repeated) notes to 
+        When the sfx is looping, length still means the number of (possibly repeated) notes to 
         play.
 
         When mix_volume is given, the channel is mixed at that value (0x40 means 1.0). Otherwise 
@@ -2241,7 +2300,7 @@ Pattern Editor
         (default: 0x40 == 1.0).
 
         tick_offset is an optional offset to start playing from. This is given in ticks rather than 
-        rows, because it supports patterns with tricks that play back at different speeds. To start 
+        rows, because it supports patterns with tracks that play back at different speeds. To start 
         from row 2 of a track that has spd 16, use:
 
         music(0, nil, nil, nil, 2 * 16)
@@ -2445,14 +2504,13 @@ Pattern Editor
         move_sensitivity in a number between 0..4: 1.0 means the cursor continues to move at the 
         same speed.
 
-        local size, col = 20, 16
+        local xx,yy = 240, 135
         function _draw()
-            cls()
-            circfill(240, 135, size*4, col)
+            cls(1)
             local _,_,mb = mouse()
-            dx,dy = mouselock(mb > 0, 0.05, 0) -- dx,dy change slowly, stop mouse moving
-            size += dx  --  left,right to control size
-            col  += dy  --  up,down to control colour
+            dx,dy = mouselock(mb > 0, 0.5, 0.1) -- dx,dy change slowly, cursor hardly moves
+            xx+=dx yy+=dy
+            circfill(xx, yy, 10, 8)
         end
 
 
@@ -2493,6 +2551,173 @@ Pattern Editor
         Terminal programs can be run during development with ctrl-r, but as they occupy the same 
         process as the terminal that is displaying them, there may be some disparities in 
         behaviour.
+
+----------------------------------------------------------------------------------------------------
+    Math
+----------------------------------------------------------------------------------------------------
+
+
+    max(x, y)
+
+    min(x, y)
+
+    mid(x, y, z)
+
+        Returns the maximum, minimum, or middle value of parameters.
+
+        > ?mid(7,5,10) -- 7
+
+
+    flr(x)
+
+    ceil(x)
+
+        returns the closest integer below or above x
+
+        > ?flr ( 4.1) -->  4	
+        > ?flr (-2.3) --> -3
+        > ?ceil( 4.1) -->  5
+        > ?ceil(-2.3) --> -2
+
+
+    cos(x)
+
+    sin(x)
+
+        Returns the cosine or sine of x, where 1.0 means a full turn. For example, to animate a 
+        dial that turns once every second:
+
+        function _draw()
+            cls()
+            circ(64, 64, 20, 7)
+            x = 64 + cos(t()) * 20
+            y = 64 + sin(t()) * 20
+            line(64, 64, x, y)	
+        end
+
+        Picotron follows the PICO-8 convention of inverting the result of sin() to suit screenspace 
+        (where y means "down").  Alternatively, the standard Lua math.sin function can also be 
+        used:
+
+        ?sin(0.25) -- returns -1.0
+        ?math.sin(0.25 * math.pi*2) -- returns 1.0
+
+
+    atan2(dx, dy)
+
+        converts dx, dy into an angle from 0..1
+
+        as with cos/sin, angle is taken to run anticlockwise in screenspace. for example:
+
+            > ?atan(0, -1) -- returns 0.25
+
+
+    sqrt(x)
+
+        return the square root of x
+
+
+    abs(x)
+
+        returns the absolute (positive) value of x
+
+
+    rnd(x)
+
+        returns a random number n, where 0 <= n < x
+
+        if you want an integer, use flr(rnd(x)).
+
+        if x is an array-style table, return a random element from the table:
+
+        tbl = {1,3,5,7}
+        ?rnd(tbl)
+
+
+    srand(x)
+
+        Sets the random number seed. The seed is automatically randomized on cart startup using the 
+        system clock and other sources of entropy.
+
+        function _draw()
+            cls()
+            srand(33)
+            for i=1,100 do
+                pset(rnd(128),rnd(128),7)
+            end
+        end
+
+:: Lerp
+
+    Lerping (linear interpolation) can be used to find values in a range (a..b) at some point(t) in 
+    a "straight line" between a and b.
+
+    Picotron lerp() provides a general toolkit for lerping in various ways, and so comes in several 
+    forms. The following four forms each build on the previous one, and are designed to be general 
+    purpose. For lerping in-place between values already set inside a  userdata, see also 
+    @userdata:lerp.
+
+
+    lerp(a, b, t)
+
+        Garden variety linear interpolation; returns (a + (b - a) * t)
+
+        t does not need to be 0..1.
+
+        ?lerp(10, 20, 0.5) -- halfway between 10 and 20 (15.0)
+        ?lerp(10, 20, 2.0) -- can overshoot (30.0)
+
+
+    lerp(a, b, desti0, desti1, flags, dest)
+
+        Lerp between a..b and write multiple results to userdata dest[desti0] (t==0.0) .. 
+        dest[desti1] (t==1.0). 
+
+        dest can be a userdata of any type.
+
+        Returns the first modified element index, followed by the number of modified elements. This 
+        may not match the requested range when clipped to fit inside the target userdata.
+
+        ud = userdata("f64", 5)
+        local i0, num = lerp(10, 20, 0, 4, ud)
+        ?pod{ud:get()} -- 10.0, 12.5, 15.0, 17.5, 20.0
+        ?pod{i0, num} -- 0, 5
+
+        flags can be used to control the lerp behaviour:
+
+        0x10  lerp a column (desti0, desti1 become row indexes y0, y1)
+        0x20  write values at integer boundary crossings 
+
+        When flag 0x10 is set, a single column (x) is written to, using the column index: flags >> 
+        8.
+
+        When flag 0x20 is set, values are taken at the integer crossings of desti along the 
+        gradient (val1 - val0) / (desti1 - desti0), and written to the preceeding index. For 
+        example, if desti0 is 4.7, the first written value (dest[4]) is calculted as val0 + 
+        gradient * 0.3.
+
+
+    lerp(srci0, srci1, srci2, srci3, flags, dest, param_src)
+
+        When a param_src userdata is provided as the last parameter (same type as dest), the first 
+        4 parameters are taken to be indexes into param_src, and the values at those indexes are 
+        then used as a, b, dest0, dest1.
+
+
+    lerp(params_p, dest, param_src)
+
+        params_p is a 5xn i32 userdata, where each row are the first 5 parameters: srci0, srci1, 
+        srci2, srci3, flags. For each row in params_p, a lerp is performed (as in the previous 
+        form) using the those 5 parameters.
+
+        lerp() in this form returns the first modified index, followed by the number of rows until 
+        the last modified index.
+
+        lerp(params, dest, src)
+        -- same as:
+        for i=0,params:height()-1 do
+            lerp(params:row(i):get(), dest, src)
+        end
 
 ----------------------------------------------------------------------------------------------------
     Strings
@@ -2842,20 +3067,34 @@ Pattern Editor
 
     fetch(filename, options)
 
-        Return a Lua object stored in a given file. Returns the object and metadata.
+        Returns the Lua object and metadata stored at a given location.
 
-        options is a table with fields for http requests:
+        filename can be a local filename, or prefixed with a protocol: https:// bbs:// or podnet://
 
-        \ .on_complete   a function that is called when the fetch is complete (means that fetch is 
-        not blocking) .method        can be "get", "post", "put" (defaults to "get") .headers       
-        a table of strings send as headers .body          the body of the request
+        When a file is not in Picotron pod format, it is treated as a single binary string with no 
+        metadata.
+
+        options is a table with fields relevant to network requests:
+
+        .on_complete   a function called when the fetch is complete
+        .method        can be "get", "post", "put" (defaults to "get")
+        .headers       a table of strings to send as headers
+        .body          the body of the request
 
         POST and PUT methods are not yet available under web.
 
+        When on_complete is given, fetch() is not blocking and the program can continue running 
+        while  the fetch is performed:
+
+        fetch("https://podnet.flp.io/1/hi_from_podnet.txt", 
+            {on_complete = function(obj, meta) print(obj) end}
+        )
+        print("hold on a second..")
+
         Additional options for controlling the format:
 
-        \ .raw_str       when true, the raw contents of the host file is returned as a string .argb          
-        when true, png files are returned as "u32" userdata of argb pixel values
+        .raw_str       when true, the raw contents of the host file is returned as a string
+        .argb          when true, png files are returned as "i32" userdata of argb pixel values
 
 
     store_metadata(filename, metadata)
@@ -2987,8 +3226,7 @@ Pattern Editor
 
         loc:basename()
 
-            Returns the file or directory name with its containing directory path and locus 
-            omitted.
+            Returns the file or directory name with its containing directory path and spot omitted.
 
             ("/destop/foo.txt#23"):basename() -- "foo.txt"
 
@@ -3012,7 +3250,7 @@ Pattern Editor
         with an underscore that can be used for testing.
 
         Any files opened via the open command (/system/util/open.lua) are additionally accessible 
-        from sandboxed processes, as are files drag-and-dropeed into the app window, and files 
+        from sandboxed processes, as are files drag-and-dropped into the app window, and files 
         chosen via the file open dialogue. In short: access to arbitrary locations is given to 
         sandboxed apps when the user performs an action that  shows clear intent to allow it.
 
@@ -3230,19 +3468,19 @@ Pattern Editor
 
         The options fields:
 
-        save_state          a function that returns the object to be saved (e.g. a table) 
-        load_state          a function that takes the object to load and updates the program state 
-        untitled_filename   the initial working file. The extension is also used as the default. 
-        save_spot           return a small fragment of text that describes the cursor (e.g. "33") 
-        jump_to_spot        takes a string ("33") and jumps to that spot (e.g. line number / map 
-        coordinate) state_hint          a function used for efficient unsaved changes detection
+        save_state          a function that returns the object to be saved (e.g. a table)
+        load_state          a function that takes the object to load and updates the program state
+        untitled_filename   the initial working file. The extension is also used as the default.
+        save_spot           return a small fragment of text that describes the cursor (e.g. "33")
+        jump_to_spot        takes a string ("33") and jumps to that spot (e.g. line number / map coordinate)
+        state_hint          a function used for efficient unsaved changes detection
 
         The state_hint is an advanced feature that can usually be ignored. It should return a  
         value that only changes when the state of the thing being edited /might/ have changed. When 
         it is not defined, the wrangler falls back to polling save_state() to see if there are any 
         unsaved changes, which is fine in most cases.
 
-        For a more complete example that incorperates undo stacks see /system/demos/tinypaint.p64
+        For a more complete example that incorporates undo stacks see /system/demos/tinypaint.p64
 
 
     open(location)
@@ -3254,7 +3492,7 @@ Pattern Editor
         open("readme.txt")
 
         open() can also be used by sandboxed cartridges to open anything visible to the  program's 
-        file view. See ${File Sandboxing}
+        file view. See @{File Sandboxing}
 
 
     chooser([options], [handler])
@@ -3278,20 +3516,22 @@ Pattern Editor
             verb            the text on the button (default: "Select")
             prompt          the text on the left of button
             window_attribs  defaults to {autoclose = true, workspace = "current"}
+            use_ext         default file extension when none is given (e.g. "txt")
 
         If the path can not be resolved or is not a folder, chooser returns an error message 
         string. Otherwise there are no return values.
 
-        options.intention can be used when only a single file should be selected, and allows the 
-        user to type  in a new filename. When the intention is "save_file_as" and the user enters 
-        the name of an existing file,  confirmation is requested before proceeding.
+        options.intention can be used when only a single file should be selected, and can be one of 
+        the following strings:
 
-        The "save_file_as" and "select_file" intentions return a simpler message; the user-selected 
-        filename is: msg.filename
+        "select_file"    user can choose an existing file or type in a new filename.
+        "save_file_as"   similar to select_file, but confirms overwrites when the file exists
+        "open_file"      similar to select_file, but also opens the file using the default program
 
-        The "open_file" intention is used internally by @wrangle_working_file, and has a special  
-        meaning not normally useful for use with chooser(): the selected file is opened in a new 
-        window, similar to double clicking a file in a regular filenav window.
+        In all three cases, filenav gives back the full path of the selected file as msg.filename:
+
+        -- can be tested from a terminal window
+        chooser({intention="select_file"}, function(msg) print("selected: "..msg.filename) end)
 
         :: chooser handler
 
@@ -3337,7 +3577,7 @@ Pattern Editor
 
         Selecting files via @chooser() or @wrangle_working_file() is taken as permission from the 
         user to read and write them, and so can be accessed by sandboxed / BBS cartridges. See: 
-        ${File Sandboxing}
+        @{File Sandboxing}
 
 
     send_message(proc_id, msg, [reply])
@@ -3540,7 +3780,7 @@ Pattern Editor
 
         :: Using the Chooser
 
-            When @chooser() is used without a suppling a callback, filenav replies with a 
+            When @chooser() is used without a supplying a callback, filenav replies with a 
             @drop_items message as if those items had been dragged and dropped with the mouse.
 
             on_event("drop_items", function(msg) print(pod(msg)) end)
@@ -3673,7 +3913,7 @@ Pattern Editor
         moveable    --  default: true
         resizeable  --  default: true
         wallpaper   --  act as a wallpaper (z defaults to -1000 in that case)
-        autoclose   --  close window when is no longer in focus or when press escape
+        autoclose   --  close window on lost focus or when press escape (except when running /ram/cart)
         z           --  windows with higher z are drawn on top. Defaults to 0
         cursor      --  0 for no cursor, 1 for default, or a userdata for a custom cursor
         squashable  --  window resizes itself to stay within the desktop region
@@ -3696,16 +3936,19 @@ Pattern Editor
 
     vid(video_mode)
 
-        Set a fullscreen video mode. Currently supported modes:
+        Set a fullscreen video mode.
 
         vid(0) -- 480x270
+        vid(1) -- 320x180
+        vid(2) -- 240x180
         vid(3) -- 240x135
         vid(4) -- 160x90
 
-        Modes planned for future versions:
-
-        vid(1) -- 320x180
-        vid(2) -- 240x180
+        On all platforms, Picotron attempts to display all resolutions using the same output 
+        rectangle  on host, so that the gui does not jump around while switching between modes. 
+        This is preferable during development, but means than exported vid(2) games are awkwardly 
+        letterboxed on non 16:9 displays. To export a native 240x180 window that adapts to host 
+        screensize, use @{Native Window Exports}.
 
 ----------------------------------------------------------------------------------------------------
     Undo Stacks
@@ -3789,8 +4032,8 @@ Pattern Editor
     create_gui(attribs)
 
     Returns a root gui element. The root element is the same as any other gui element, with the 
-    addition of two special methods: draw_all() and update_all(), that are normally called oncer 
-    per frame from _draw  and _update. The root element can be expanded into a tree by using 
+    addition of two special methods: draw_all() and update_all(), that are normally called once per 
+    frame from _draw  and _update. The root element can be expanded into a tree by using 
     @{gui_el:attach()} to add child elements.
 
     The following example program first creates a gui, and then adds 5 children to it. Each child 
@@ -3834,7 +4077,7 @@ Pattern Editor
         gui = create_gui()
         new_el = gui:attach{
             x=40, y=40, width=100, height=50,
-            -- event callbacks can be defined dirctly inside the table initialisation:
+            -- event callbacks can be defined directly inside the table initialisation:
             draw = function(self, msg)
                 rrectfill(0, 0, self.width, self.height, 3, msg.has_pointer and 14 or 1)
             end
@@ -3895,7 +4138,7 @@ Pattern Editor
 
     :: GUI Attributes
 
-        A gui element in its simplest form desribes a rectangle:
+        A gui element in its simplest form describes a rectangle:
 
         .x .y        top left position relative to parent
         .width       width of the element in pixels 
@@ -4145,20 +4388,23 @@ Pattern Editor
 :: Sockets
 
     Sockets allow Picotron to send data to other machines (or local programs) that support the same 
-    type of socket;  currently TCP and UDP is supported. There is currently no web support, but web 
-    sockets will be added in the future.
+    type of socket;  currently TCP, UDP and websockets are supported.
 
 
     socket(addr)
 
         Create a socket.
 
-        addr is a string consisting of the protocol (tcp:// or udp://), the ip address, followed by 
-        a  port number ":1234". ipv6 addresses should be enclosed in square brackets. For example:
+        addr is a string consisting of the protocol (e.g. tcp://), the host address, followed by a  
+        port number ":1234":
 
         sock = socket("tcp://example.com:80")
         sock:write("GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n")
         ?sock:read()
+
+        ipv6 addresses can be enclosed in square brackets to distinguish them from the port number:
+
+        sock = socket("http://[2001:db8::1]:8080")
 
         To create a socket that listens to any incoming traffic on a given port, use * for the 
         address:
@@ -4172,11 +4418,31 @@ Pattern Editor
         proactively connect  to a particular address, but can not receive connections from 
         arbitrary sources.
 
+        :: Web Sockets
+
+        Web sockets can be used over TLS wss:// (supported only in web), or over TCP as ws:// 
+        (supported only in desktop builds). By default, using a protocol of "ws://" is 
+        automatically upgraded to wss:// when it is available. To force using ws:// even when 
+        wss:// is available, use:
+
+        sock = socket{
+            addr = "ws://foo.com",
+            upgrade_to_wss = false
+        }
+
+        When a websocket port number is not specified the default for ws:// is 80, and 443 for 
+        wss://.
+
+        Web sockets in Picotron are only able to handle incoming or outgoing binary messages up to 
+        65535 bytes long.
+
 
     sock:read()
 
         Read a string from a socket. This function is not blocking; it will return nothing when 
         there is no data available on the socket.
+
+        For web sockets, only complete messages are returned.
 
         On error, returns nil followed by an error message.
 
@@ -4185,8 +4451,12 @@ Pattern Editor
 
         Write string str to socket. 
 
-        Returns the number of bytes written (which may be less than #str), or nil followed by an 
-        error message string.
+        Returns the number of bytes written (from 0.3.0d, always the length of str), or nil 
+        followed by an error message string.
+
+        When the socket is still connecting, or only a partial write the socket is possible on the 
+        host, sock:write internally buffers  the remaining portion and attempts to flush the 
+        outgoing buffer as soon as possible.
 
 
     sock:close()
@@ -4201,13 +4471,19 @@ Pattern Editor
         - "ready" means the socket that is ready to read/write
         - "listening" means the socket was created with a wildcard address and ready to :accept() connections
         - "closed" means :close() was called on the socket
-        - "disconnected" means the socket was closed by peer, or disconneted for some other reason
+        - "disconnected" means the socket was closed by peer, or disconnected for some other reason
+
+        There is no "connecting" status; write() calls are automatically buffered and sent when the 
+        socket has finished connecting.
+
+        :status() also provides a number as the second return value, indicating how many bytes are 
+        waiting to be sent.
 
 
     sock:accept()
 
         This can be used with sockets that are listening to all traffic on a given port. When a new 
-        connection is made with TCP, or a UDP message is receieved from a new address+port, 
+        connection is made with TCP, or a UDP message is received from a new address+port, 
         :accept() will return a new socket that can be used to communicate with that particular 
         client, or nil if there are none waiting.
 
@@ -4280,6 +4556,7 @@ Pattern Editor
     score    --  a number
     extra    --  the extra string
     icon     --  the 16x16 icon for that player
+    ts       --  UTC timestamp + 60ths of a second: "2026-12-20 00:00:00 00"
 
     When attempting to submit a score when there is no user logged in (not stat(64)) or the BBS is 
     not reachable, scoresub returns nil. In the case where the network is temporarily unavailable 
@@ -4302,8 +4579,11 @@ Pattern Editor
 
     :: Scoresub Rate Limits
 
-    scoresub() can be called frequently, but both incoming and outgoing changes to each table are 
-    updated at most once  per second (or less frequently when there are many players).
+    scoresub() can be called frequently, but outgoing changes to each table are updated at most 
+    once per second (or less frequently when there are many players).
+
+    Incoming changes may arrive at any time when the table is able to connect via a websocket, and 
+    otherwise is also polled at most once per second.
 
     The number of different channels that can be accessed by scoresub is also limited to 4 within 
     10 seconds. After that, it will return nil.
@@ -4392,11 +4672,11 @@ Pattern Editor
 ====================================================================================================
 
     Userdata in Picotron is a fixed-size allocation of memory that can be manipulated as a 1d or 2d 
-    array of typed data. It is used to repesent many things in Picotron: vectors, matrices, to 
-    store sprites, maps and the contents of display. Therefore, all of these things can be 
+    array of typed values. It is used to represent many things in Picotron: vectors, matrices, to 
+    store sprites, maps and the contents of the display. Therefore, all of these things can be 
     manipulated with the userdata API. It is also possible to expose the raw binary contents  of a 
-    userdata to RAM (by giving it an address with @memmap), in which case userdata API can be used 
-    to directly manipulate the contents of RAM.
+    userdata to RAM (by giving it an address with @memmap), in which case the userdata API can be 
+    used to directly manipulate the contents of RAM.
 
     :: Userdata Access
 
@@ -4461,9 +4741,9 @@ Pattern Editor
         :attribs() returns 1 as the height for 1d userdata.
 
 
-    userdata:get(x, n)
+    userdata:get(x, [n])
 
-    userdata:get(x, y, n)
+    userdata:get(x, y, [n])
 
         Return n values starting at x (or x, y for 2d userdata), or 0 if out of range.
 
@@ -4514,6 +4794,79 @@ Pattern Editor
         cost 4 times as much  cpu when src_y == dest_y.
 
 
+    userdata:copy(src, dest, src_offset, dest_offset, len, src_stride, dest_stride, spans)
+
+        Copy data from a source userdata (src) and optionally write to a destination userdata 
+        (dest) using flat indexes.
+
+        This is similar to @blit(), but does not look at the draw state for clipping, and uses the 
+        same form as general @{Userdata Operation Methods}.
+
+        When dest is not given, a copy of src is created and treated as dest. In either case, dest 
+        is returned.
+
+        a = vec(1,2,3,4,5)
+        b = a:copy(vec(7,7,7))
+        ?b -- 7,7,7,4,5
+
+        When src is not given, the calling userdata is used instead:
+
+        a = vec(1,2,3,4,5)
+        b = a:copy() -- create a duplicate
+
+        When dest is the boolean value true, self is used as dest:
+
+        a = vec(1,2,3,4,5)
+        a:copy(9,true)
+        ?a -- (9,9,9,9,9)
+
+        src and dest must be the same type of userdata, or nothing is returned. To convert between 
+        types, use @{userdata:convert}.
+
+
+    userdata:take(idx, dest, idx_offset, dest_offset, span_len, idx_stride, dest_stride, spans)
+
+    Similar to @copy, but use a lookup table (idx) to determine where values are taken from.
+
+    idx is a i32 userdata, where each value is a flat index into the userdata. When dest is not 
+    specified, the userdata returned by :take is the same shape as idx.
+
+    src = vec(0,10,20,30,40)
+    idx = userdata("i32",4,2) 
+    idx:set(0,0, 0,2,4,0,2,4,1,3) -- flat indexes into src
+    dest = src:take(idx) -- grab 8 values
+    ?pod{dest:get()} -- 0,20,40,0,20,40,10,30
+
+    When dest (a userdata of the same type) is given, values are written starting at dest_offset, 
+    also a flat index.
+
+    Multiple spans can be specified the same way as other userdata operations. Each value in idx 
+    specifies the start index of a span,  and span_len elements are copied from that position in 
+    the calling userdata.
+
+    The default span_len is 1, in which case the default shape of the output is the same as the 
+    shape of idx.
+
+    idx_stride is applied between each index, and defaults to 1.
+
+    dest_stride is applied after writing each span. It defaults to span_len.
+
+    To take 3 spans from src, each of length 4:
+
+    src = vec(0,1,2,3,4,5,6,7)
+    idx = userdata("i32",3)
+    idx:set(0, 3,1,4)
+    dest = src:take(idx,nil, 0,0, 4)
+
+    When the length of each span is > 1, the default shape of the output is a row for each span. In 
+    this case, there are 3 spans starting at positions 3,1 and 4 -- each span is 4 values. So the 
+    resulting userdata is 4x3:
+
+    3 4 5 6
+    1 2 3 4
+    4 5 6 7
+
+
     userdata:mutate(data_type, [width], [height])
 
         Change the type or size of a userdata. When changing data type, only integer types can be 
@@ -4544,29 +4897,6 @@ Pattern Editor
         {25,50,"i64",2}
 
 
-    userdata:lerp(offset, len, el_stride, num_lerps, lerp_stride)
-
-        linearly interpolate between two elements of a userdata
-
-        offset is the flat index to start from (default: 0)
-
-        len is the length (x1-x0) of the lerp, including the end element but not the start element.
-
-        el_stride is the distance between elements (default: 1)
-
-        Multiple lerps can be performed at once using num_lerps, and lerp_stride. lerp_stride is 
-        added to offset after each lerp.
-
-        > v = vec(2,0,0,0,10):lerp()
-        ?pod{v:get()} -- 2,4,6,8,10
-        > v = vec(0,2,0,4,0):lerp(1,2)
-        ?pod{v:get()} -- 0,2,3,4,0
-        > v = vec(2,0,0,0,10):lerp(0,2,2)
-        ?pod{v:get()} -- 2,0,6,0,10
-        > v = vec(1,0,3,0,10,0,30):lerp(0,2,1, 2,4)
-        ?pod{v:get()} -- 1,2,3, 0, 10,20,30
-
-
     userdata:convert(data_type_str, src_offset, dest_offset, len)
 
     userdata:convert(dest_ud, src_offset, dest_offset, len)
@@ -4585,7 +4915,28 @@ Pattern Editor
         to, and how many items to convert.
 
 
-    userdata:sort(index, descending)
+    userdata:lerp(offset, len, el_stride, num_lerps, lerp_stride)
+
+        Linearly interpolate between the values of two elements of a userdata. 
+
+        offset is the flat index to start from (default: 0), len is the length of the lerp not 
+        including the last element (dest1 - dest0), and el_stride is the distance between each 
+        element (default: 1).
+
+        Multiple lerps can be performed at once using num_lerps, and lerp_stride. lerp_stride is 
+        added to offset after each lerp:
+
+        > v = vec(0,2,0,4,0):lerp(1,2)
+        ?pod{v:get()} -- 0,2,3,4,0
+        > v = vec(1,0,3,0,10,0,30):lerp(0,2,1, 2,4)
+        ?pod{v:get()} -- 1,2,3, 0, 10,20,30
+
+        This form of lerping reads and writes to a single userdata, where the range values are 
+        already set at the ends  of the elements that should be filled out. For more general form, 
+        see also the @lerp functions.
+
+
+    userdata:sort(index, descending, row_offset, num_rows)
 
         Sort a 2d userdata of any type by the value found in the index column (0 by default).
 
@@ -4595,6 +4946,43 @@ Pattern Editor
         scores:set(0,0,   3,2000,  4,4000,  7,3000)
         scores:sort(1, true) -- sort by second column descending
         ?pod{scores:get()} -- {3,2000, 7,3000, 4,4000)
+
+
+    userdata:sieve(index, min_val, max_val, [row_offset, num_rows, dest_ud, dest_row0, discarded_ud, discarded_row0])
+
+        Keep only items (for 1d userdata) or rows (for 2d userdata) where min_val <= 
+        row_vals[index] <= max_val.
+
+        When min_val or max_val are nil, -inf, +inf are used.
+
+        Kept rows are moved to the front so that there are no gaps, and the the number of kept rows 
+        is returned. Rows after the last kept row are not cleared.
+
+        When dest_ud is provided (a userdata of the same type), kept rows are written there 
+        starting at row dest_row0. When dest_ud is not given, the results are written to self.
+
+        When discarded_ud is provided (a userdata of the same type), discarded rows are written 
+        there starting at row discarded_row0. In either case, the second return value is the number 
+        of items discarded.
+
+        a = vec(1,9,3,7,5)
+        kept, discarded = a:sieve(0,0,5) -- keep 0 <= val <= 5
+        ?pod{kept, discarded} -- 3, 2
+        ?a -- 1, 3, 5,..
+
+
+    userdata:limits(offset, len, el_stride)
+
+        Find the smallest and largest value starting from offset (a flat index), and searching len 
+        elements with a stride of el_stride between each one (default: 1). For a 2d userdata 
+        "ud2d", use an el_stride of  ud2d:width() to scan a single column.
+
+        limits() returns smallest and largest values, followed by the first encountered (flat) 
+        index of each.
+
+        v = vec(4,6,5,1,9,1,2,8)
+        min_val, max_val, min_i, max_i = v:limits()
+        ?pod{min_val, max_val, min_i, max_i} -- 1,9,3,4
 
 ----------------------------------------------------------------------------------------------------
     Userdata Operations
@@ -4627,43 +5015,64 @@ Pattern Editor
     :max   --  return the largest of each element / scalar
     :min   --  return the smallest of each element / scalar
 
-    Additional unary operation metamethods that ignore the src parameter: 
+    note that max and min operate on pairs of elements. To find the smallest / largest values 
+    across an entire userdata, use @userdata:limits()
 
-    :copy  --  equivalent to :add(0, ...)
+    Operation metamethods that use only src value (when given):
+
+    :copy  --  copy the source value
     :abs   --  abs(x) for each element (except: int_min -> int_min, not int_max)
     :sgn   --  returns -1 for negative values and 1 for positive values and zero
     :sgn0  --  returns -1 for negative values and 1 for positive values, and 0 for zero
 
+    When no src parameter is given to unary methods, the calling userdata is used:
+
+    a = vec(1,2,3)
+    b = a:copy() -- same as a:copy(a)
+    ?b -- {1,2,3}
+
+:: Userdata Operation Methods
+
+    Userdata operation metamethods can be used to control where each element is read and written 
+    to. (replace :op with any operation name).
+
 
     userdata:op(src, dest, src_offset, dest_offset, len, src_stride, dest_stride, spans)
 
-    Applies operator op (add, mult etc) to each element and written to a new userdata. All 
-    parameters are optional.
+    Applies operator op (add, mult etc) to each element and returns a new userdata of the same 
+    shape.
 
     For each element, the LHS is taken from the calling userdata, and the RHS is taken from the 
-    "src" userdata:
+    "src" userdata starting from src_offset. For example, the following divides each value in a 
+    userdata lhs by the value at the same index from rhs:
 
-    dest_val = ud_val {op} src_val
+    lhs = vec(1,2,3)
+    rhs = vec(2,2,10)
+    ?lhs:div(rhs)  -- (0.5, 1.0, 0.3)
+    ?lhs / rhs     -- same thing
 
-    For example, the following divides each value in a userdata by a value from src:
-
-    ?vec(1,2,3):div(vec(2,2,10))  -- (0.5, 1.0, 0.3)
-    ?vec(1,2,3) / vec(2,2,10)     -- same thing
-
-    ud or src can be a number in which case that number is used as the LHS / RHS operand for each 
-    element:
+    src can be a number in which case it is used as the RHS operand for every operation:
 
     v = vec(1,2,3)
     v = v:add(10) -- add 10 to each element -- same as v += 10
+    ?v:copy(7)   -- {7,7,7}  same shape but 7 copied to each element
 
     dest is an optional output userdata, which can be the boolean value true to mean "write to 
     self". This can be  used to avoid the cpu overhead of creating new userdata objects.
 
-    dest must be the same shape as the calling userdata, otherwise nil is returned. This is because 
-    c = a:div(b) should give the same result as a:div(b,c) for the modified elements.
-
     v:add(10, v)    -- add 10 to each element of v, written in-place
     v:add(10, true) -- same thing
+    v:add(10, v2)   -- add 10 to each element of v, written to separate userdata v2
+
+    dest must be the same shape as the calling userdata, otherwise nil is returned.
+
+    dest_offset determines the starting index of each span in the dest userdata.
+
+    Even though the calling userdata and the destination userdata can be different, the same 
+    indexing is used for both of them. So, the first element modification performed by 
+    ud:div(src,dest,src_offset,dest_offset) is equivalent to:
+
+    dest[dest_offset] = ud[dest_offset] / src[src_offset]
 
     :: Partial Operations
 
@@ -4733,62 +5142,9 @@ Pattern Editor
 
     :: CPU Costs
 
-    Operations on userdata cost 1 cycle for every 24 operations, except for mult (16 ops), div/mod 
-    (4 ops), pow (2 ops), and operations that do a compare (4), plus any overhead for the function 
+    Operations on userdata cost 1 cycle for every 32 operations, except for mult (16 ops), div/mod 
+    (4 ops), pow (2 ops), and operations that do a compare (8), plus any overhead for the function 
     call itself.
-
-    :: Copy with Lookup Table
-
-
-    userdata:copy(idx, dest, idx_offset, dest_offset, len, idx_stride, dest_stride, spans)
-
-    ** this form will be deprecated in 0.1.2 -- use :take instead with the same parameters.
-
-    When :copy is given a table as the first argument (after self), it is taken to be a lookup 
-    table into that userdata for the start of each span.	
-
-
-    userdata:take(idx, dest, idx_offset, dest_offset, span_len, idx_stride, dest_stride, spans)
-
-    Take values from the userdata at locations specified by idx. 
-
-    idx is a i32 userdata, where each value is a flat index into the userdata. When dest is not 
-    specified, the userdata returned by :take is the same shape as idx.
-
-    src = vec(0,10,20,30,40)
-    idx = userdata("i32",4,2) 
-    idx:set(0,0, 0,2,4,0,2,4,1,3) -- flat indexes into src
-    dest = src:take(idx) -- grab 8 values
-    ?pod{dest:get()} -- 0,20,40,0,20,40,10,30
-
-    When dest (a userdata of the same type) is given, values are written starting at dest_offset, 
-    also a flat index.
-
-    Multiple spans can be specified the same way as other userdata operations. Each value in idx 
-    specifies the start index of a span,  and span_len elements are copied from that position in 
-    the calling userdata.
-
-    The default span_len is 1, in which case the default shape of the output is the same as the 
-    shape of idx.
-
-    idx_stride is applied between each index, and defaults to 1.
-
-    dest_stride is applied after writing each span. It defaults to span_len.
-
-    To take 3 spans from src, each of length 4:
-
-    src = vec(0,1,2,3,4,5,6,7)
-    idx = userdata("i32",3)
-    idx:set(0, 3,1,4)
-    dest = src:take(idx,nil, 0,0, 4)
-
-    When the length of each span is > 1, the default shape of the output is a row for each span. In 
-    this case, there are 3 spans starting at positions 3,1 and 4 -- each each span is 4 values. So 
-    the resulting userdata is 4x3:
-
-    3 4 5 6
-    1 2 3 4
-    4 5 6 7
 
 ----------------------------------------------------------------------------------------------------
     Matrices and Vectors
@@ -4810,72 +5166,137 @@ Pattern Editor
     ?v
 
 
-    matmul(m0, m1, [m_out], [batch_height])
+    matmul(m0, m1, [m_out, m0_height, m1_width, m1_height, num_mults])
 
-    Multiply two matrixes together. matmul is part of the userdata metatable, so it can also be 
+    Multiply two matrices together. matmul() is part of the userdata metatable, so it can also be 
     called using the equivalent form: m0:matmul(m1).
 
-    When m_out is given, the output is written to that userdata. Otherwise a new userdata is 
-    created of width m1:width() and height m0:height().
+    When m_out is given, values are written to that userdata. Otherwise a new userdata is returned 
+    of width m1:width() and height m0:height().
 
-    As per standard matrix multiplication rules, the width of m0 and the height of m1 must match -- 
+    As per standard matrix multiplication rules, the width of m0 and the height of m1 must match, 
     otherwise no result is returned.
 
-    mat = mat:matmul(mat) 
+    mat = mat_3x3:matmul(mat2_3x3) -- returns another 3x3 matrix
     v2  = vec(0.7,0.5,0.5,1):matmul(mat) -- vector width matches matrix height
 
-    When batch_height is given, multiple matrices can be multiplied in a single call by packing 
-    them into a userdata that is matrix_height * number_of_matrices high. For example, to batch 
-    multiply 50 4x1 vectors  by a single 4x4 matrix, an 4x50 userdata can be used:
+    When m0_height is given, multiple matrices can be multiplied in a single call by packing them 
+    into a userdata that is m0_height * number_of_matrices high. For example, to batch multiply 50 
+    4x1 vectors  by a single 4x4 matrix, an 4x50 userdata can be used:
 
     vecs = userdata("f64", 4, 50)
     mat = userdata("f64", 4, 4)
     out = vecs:matmul(mat, nil, 1) -- returns a 4x50 userdata
 
-    When m_out is given for a batch multiply, it should be the same shape as the input userdata.
+    A subset of m1 can be specified with m1_width and m1_height. In this case, m1_height is also 
+    taken to mean "m0_width" (to agree with matrix multiplcation rules), and only the first  
+    m0_width values of m0 are used; the remaining values on each row are ignored. This allows  each 
+    row of m0 to contain trailing data that does not interact with the matmul operation  (e.g. 
+    x,y,z, u,v,col).
+
+    num_mults is the number of matrix multiplications to perform when m0_height is given (defaults 
+    to m0:height() / m0_height).
+
+    :: matmul Offsets and Stride
+
+    Six additional parameters can be given to control where the matrix data is read from and 
+    written to:
+
+    m0_offset, m1_offset, m_out_offset: flat offsets of the first read / write.
+
+    m0_stride, m1_stride, m_out_stride: flat deltas to advance after each matrix multiplication
+
+    The default values for stride assume that matrices are packed without skipping rows e.g. 
+    m0_stride is m0:width() * m0_height. A special case is m1: when it is only large enough  to 
+    contain a single matrix, m1_stride defaults to 0. e.g. when a list of vectors is multiplied by 
+    a single matrix.
 
 
-    matmul3d(m0, m1, [m_out], [batch_height])
+    matmul3d(m0, m1, [m_out, m0_height, num_mults])
 
-    For 3d 4x4 transformation matrices, matmul3d can be used.
+    matmul3d is similar to matmul(), but implements a common optimisation in computer graphics:  it 
+    assumes that the 4th column of the matrix is (0,0,0,1), and that the last component of LHS 
+    vector  (the mysterious "w") is 1. Making these assumptions still allows for common 
+    transformations  (rotate, scale, translate), but reduces the number of multiplies needed, and 
+    so uses less cpu.
 
-    matmul3d implements a common optimisation in computer graphics: it assumes that the 4th column 
-    of the matrix is (0,0,0,1), and that the last component of LHS vector (the mysterious "w") is 
-    1. Making these assumptions still allows for common tranformations (rotate, scale, translate), 
-    but reduces the number of multiplies needed, and so uses less cpu.
-
-    matmul3d can be used on any size vector as only the first 3 components are observed, and 
-    anything larger than a 3x4 userdata for the RHS matrix; again, excess values are ignored.
-
-    So apart from the cpu and space savings, matmul3d can be useful for storing extra information 
-    within the same userdata (such as vertex colour or uv), as it will be ignored by matmul3d(). 
-    matmul() is less flexible in this way, as it requires unambiguous matrix sizes.
+    Only the first 3 components of each row are observed, so additional elements on each row can be 
+    used to store data unrelated to the transformation (e.g. u, v, col).
 
     See /system/demos/carpet.p64 for an example.
 
-    When batch_height is given, multiple matrices can be multiplied at once by packing them into a 
-    single userdata. matmul3d() accepts batch_height 1 (for multiplying many vectors) or 3 (for 
+    When m0_height is given, multiple matrices can be multiplied at once by packing them into a 
+    single userdata. matmul3d() accepts m0_height 1 (for multiplying many vectors) or 3 (for 
     multiplying many matrices). See /system/demos/treegen.p64 for an example of a batch multiply 
-    performed using matmul3d(). 
+    performed using matmul3d().
 
-    :: Vector methods
+    matmul3d also observes @{matmul Offsets and Stride} as the last 6 parameters.
 
-    :magnitude()
-    :distance(v)
-    :dot(v)
-    :cross(v, [v_out])
 
-    :: Matrix methods
+    userdata:dot(v, [dest_ud, vec_width, num_dp])
 
-    :matmul(m, [m_out])
-    :matmul2d(m, [m_out])
-    :matmul3d(m, [m_out])
-    :transpose([m_out])
+    Return the dot product with another vector.
 
-    Like the per-component operation methods, v_out or m_out can be "true" to write to self.
+    ?vec(1,2):dot(vec(3,4)) -- 1*3 + 2*4
 
-    Matrix methods always return a 2d userdata, even when the result is a single row. They can only 
-    be used with f64 userdata (with the exception of :transpose, that can handle any type).
+    Multiple dot products can be performed by providing a destination userdata (dest_ud), a width 
+    for each vector (vec_width),  and the number of dot products to perform (num_dp).
+
+ 	out = userdata("f64",3)
+ 	vec(1,2,3,4,5,6):dot(vec(7,8,9,10,11,12), out, 3, 2)
+ 	?out -- 2 results: 1*7 + 2*8 + 3*9,  4*10 + 5*11 + 6*12
+ 	vec(1,2,3,4,5,6):dot(vec(7,8,9,10,11,12), out, 2, 3)
+ 	?out -- 3 results: 1*7+2*8, 3*9+4*10, 5*11+6*12
+
+    :dot also observes @{matmul Offsets and Stride} as the last 6 parameters.
+
+
+    userdata:cross(v, dest_ud, vec_width, num_cp)
+
+    Same form as @userdata:dot but for cross products.
+
+
+    userdata:distance(v, [dest_ud, vec_width, num_distances])
+
+    Same form as @userdata:dot but for the geometric distance between two vectors.
+
+    ?vec(15,22):distance(vec(10,10)) -- 13.0
+    a = vec(3,4,30,40,300,400)
+    out = userdata("f64",3)
+    a:distance(vec(0,0),out, 2) -- 2d vectors
+    ?out -- 5,50,500
+
+
+    userdata:magnitude()
+
+    Returns the geometric length of a vector.
+
+    ?vec(4,3):magnitude() -- 5
+
+
+    userdata:transpose([dest, src_x, src_y, dest_x, dest_y, width, height])
+
+    Return the transposition of a matrix (rotated anticlockwise once and flipped vertically, so the 
+    top left element remains the same):
+
+    a = userdata("f64", 2, 3)
+    a:set(0,0, 1,2,3,4,5,6)
+    for i=0, 2 do print(a:row(i)) end
+    b = a:transpose() -- now 3 x 2
+    for i=0, 1 do print(b:row(i)) end
+
+    The output is:
+
+    (1, 2)
+    (3, 4)
+    (5, 6)
+     
+    (1, 3, 5)
+    (2, 4, 6)
+
+    When dest is given, the remaining parameters work the same as @blit except that the tranposed 
+    matrix is written back. width and height are the size of the input region, so the output region 
+    will be height by width.
 
 ----------------------------------------------------------------------------------------------------
     Userdata Memory Functions
@@ -5277,7 +5698,7 @@ Pattern Editor
     drag_items
 
     Send this message to the window manager when initiating a drag-and-drop event, specifying the 
-    collection of items to be dragged. See: ${Drag and Drop}
+    collection of items to be dragged. See: @{Drag and Drop}
 
 
     grab
@@ -5374,7 +5795,7 @@ Pattern Editor
 
         Dispatched when the user drags and drops items into the application, or presses ctrl-v 
         while there are items in the clipboard that have items.drop_on_paste == true, or when the 
-        user selects items via chooser(). See: ${Drag and Drop}
+        user selects items via chooser(). See: @{Drag and Drop}
 
 
     lost_visibility
@@ -5394,7 +5815,7 @@ Pattern Editor
         given to the window by clicking on it, or granted automatically when a window is first 
         opened.
 
-        Only the window that has focus is able to receive text intput, to read the keyboard, and to 
+        Only the window that has focus is able to receive text input, to read the keyboard, and to 
         read mouse clicks, and to read controller button states. Mouse position and mousewheel 
         events can be read even when not in focus, while the mouse cursor is contained by the 
         window's visible region.
@@ -5466,7 +5887,46 @@ Pattern Editor
 	PICOTRON VERSION HISTORY
 --------------------------------------------------------------------------------------------
 
+	0.3.0e
 
+		Added: vid(1) 320x180, vid(2) 240x180
+		Added: spritesheet exporter in gfx.p64
+		Added: /system/demos/quads.p64 // demonstrate quad rendering using new lerp / sieve / limits functionality
+		Added: scoresub() returns timestamps (server UTC time string + 60ths of a second)
+		Added: websockets: sock = socket("ws://localhost:8080")  //  local test: npx wscat -l 8080
+		Added: Use _,len = sock:status() to find largest writeable size (max outgoing buffer: 64k)
+		Added: Userdata :sieve(el_x, min_val, max_val) // keep only rows where min_val <= val[el_x] <= max_val  
+		Added: Userdata :limits(offset, len, el_stride)  --  returns min_val, max_val, min_index, max_index
+		Added: Userdata :dot, :cross, :distance, :sort can operate on a range of rows with strides
+		Added: Userdata lerp(a, b, t) and various batch forms
+		Added: Userdata reverse ops: :rdiv  (b / a)  :rsub  (b - a)
+		Added: ud:matmul can operate on a set of regions
+		Added: ud:transpose can operate on a region using blit() style parameters
+		Added: line() has fast path when y0 == y1. also: can skip drawing last pixel by setting colour bit 0x800000000
+		Added: host desktop can be specified in picotron_config.txt with "desktop /my/preferred/path"
+		Added: new command to start with an empty /ram/cart (instead of rebooting)
+		Changed: various cpu cost reductions: line, memcpy/memset, userdata ops, ud:lerp, ud:sort, OP_FORLOOP, OP_GETI
+		Changed: fast path for :take on single elements (span_width==1, very common), now around 2x as fast
+		Changed: socket :write(str) returns either nil or #str -- partial writes are handled internally
+		Changed: scoresub internally uses websockets (server can push instead of needing to poll -> new items arrive much faster)
+		Changed: lil.font and lil_mono.font: The lower dots of ; and : now match the vertical position of , and . // + new hiragana mi
+		Changed: pressing escape while running /ram/cart with window{autoclose=true} does not close the window (normally want to debug)
+		Changed: removed wip /system/apps/neko.p64 (oops)
+		Changed: anywhen does not hash entire drive on first session of each day (slow boot on Windows) // external changes are ignored
+		Changed: mouselock() uses SDL_SetRelativeMouseMode by default
+		Fixed: shift-ctrl-r (hot reload) crashes when there is no active tab to be reloaded
+		Fixed: gui_ed.lua: extending selection with shift-click after deleting selection does not anchor from the new cursor position
+		Fixed: segfault when passing > 32-bit coordinates to line() or tline3d() (now uses initial low quality clipping pass)
+		Fixed: rectfill overcharging for per-scanline overhead
+		Fixed: gfx.p64 doesn't present new sprite size immediately after resizing (regression in 0.3.0d)
+		Fixed: gfx.p64 sometime crash in canvas with "number has no integer representation"
+		Fixed: gfx.p64 when editing multiple sprites at once, ctrl-c always copies the items instead of the pixel-wise selection
+		Fixed: batch spr() does not respect camera position
+		Fixed: anywhen never using deltas instead of restoring lz4 blobs every time (regression in 0.2.1)
+		Fixed: audio resampler is not lerping correctly under web
+		Fixed: textinput event accepting control characters from host (possibly causing stray \015's junk in lua files on raspi?)
+	
+	
 	0.3.0d
 
 		Added: batch sspr() drawing // same cost per pixel as spr()
