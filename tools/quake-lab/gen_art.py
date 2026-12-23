@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 gen_art.py - every pixel of the Quake Lab cart -> carts/quake-lab.p64/art.lua
+(the world textures are drawn in textures.py)
 
     python3 tools/quake-lab/gen_art.py [--sheet out.png]
 
@@ -16,6 +17,8 @@ import sys
 
 import numpy as np
 
+from textures import (ARC, BLOOD, BROWN, FIRE, FLESH, MOSS, STEEL, STONE, fbm, noise, pack, textures)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "carts", "quake-lab.p64", "art.lua")
 RAMPS = [
@@ -29,140 +32,7 @@ RAMPS = [
     "0a0418 1c1040 38206e 5c389c 8a58c8 b484e8 dcb8fc fcf0ff",   # 7 arcane (emissive); shade 0 = transparent
 ]
 PAL = [int(c, 16) for r in RAMPS for c in r.split()]
-STONE, BROWN, STEEL, MOSS, FLESH, BLOOD, FIRE, ARC = range(8)
 rng = np.random.default_rng(7)
-
-
-def noise(n, cells, seed):
-    """tileable value noise, 0..1"""
-    g = np.random.default_rng(seed).random((cells, cells))
-    t = np.arange(n) * cells / n
-    i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f)
-    a, b = g[i][:, i], g[i][:, (i + 1) % cells]
-    c, d = g[(i + 1) % cells][:, i], g[(i + 1) % cells][:, (i + 1) % cells]
-    fx, fy = f[None, :], f[:, None]
-    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
-
-
-def fbm(n, cells, seed, octs=4):
-    out, amp, tot = np.zeros((n, n)), 1.0, 0.0
-    for o in range(octs):
-        if cells << o > n:
-            break
-        out += amp * noise(n, cells << o, seed + o * 31); tot += amp; amp *= 0.55
-    return out / tot
-
-
-def blocks(n, rects_, seed, base=0.62, var=0.16, bevel=0.16, mortar=0.2):
-    """bevelled blocks with per-block tone; rects wrap round the tile"""
-    r = np.random.default_rng(seed)
-    a = np.full((n, n), mortar)
-    ids = np.full((n, n), -1)
-    for k, (x, y, w, h) in enumerate(rects_):
-        tone = base + (r.random() - 0.5) * 2 * var
-        for j in range(h - 1):
-            for i in range(w - 1):
-                v = tone
-                if j == 0 or i == 0: v += bevel
-                elif j == h - 2 or i == w - 2: v -= bevel
-                if (i in (0, w - 2)) and (j in (0, h - 2)): v -= bevel * 0.8
-                a[(y + j) % n, (x + i) % n] = v; ids[(y + j) % n, (x + i) % n] = k
-    return a, ids
-
-
-def cracks(a, seed, count, length, depth=0.25):
-    r = np.random.default_rng(seed); n = a.shape[0]
-    for _ in range(count):
-        x, y, d = r.random() * n, r.random() * n, r.random() * 6.28
-        for _ in range(length):
-            a[int(y) % n, int(x) % n] -= depth
-            a[int(y + 1) % n, int(x) % n] += depth * 0.35
-            d += (r.random() - 0.5) * 1.2; x += math.cos(d); y += math.sin(d)
-    return a
-
-
-def pack(lum, ramp):
-    lum = np.clip(lum, 0.0, 1.0)
-    if np.isscalar(ramp):
-        ramp = np.full(lum.shape, ramp)
-    return (ramp.astype(int) << 5 | np.round(lum * 31).astype(int)).astype(np.uint8)
-
-
-def textures():
-    n = 64
-    T = {}
-    # big bricks in running bond
-    R = [(x + (8 if (y // 16) % 2 else 0) * 2, y, 32, 16) for y in range(0, 64, 16) for x in (0, 32)]
-    a, _ = blocks(n, R, 3, 0.6, 0.13)
-    a += (fbm(n, 8, 5) - 0.5) * 0.42; cracks(a, 9, 5, 16)
-    soot = fbm(n, 4, 77)
-    T["wall_brick"] = pack(a, np.where((soot > 0.62) & (a < 0.6), STONE, BROWN))
-    # large irregular ashlar
-    R = [(0, 0, 40, 24), (40, 0, 24, 24), (0, 24, 24, 20), (24, 24, 40, 20), (12, 44, 34, 20), (46, 44, 30, 20)]
-    a, _ = blocks(n, R, 12, 0.6, 0.14)
-    a += (fbm(n, 8, 15) - 0.5) * 0.4; cracks(a, 19, 6, 18)
-    m = fbm(n, 4, 91)
-    T["wall_stone"] = pack(a, np.where((m > 0.66), MOSS, STONE))
-    # riveted plates
-    a, _ = blocks(n, [(0, 0, 32, 40), (32, 0, 32, 40), (0, 40, 64, 24)], 22, 0.52, 0.06, 0.2, 0.12)
-    a += (fbm(n, 16, 25) - 0.5) * 0.18
-    for x, y in [(3, 3), (27, 3), (3, 35), (27, 35), (35, 3), (59, 3), (35, 35), (59, 35), (3, 43), (3, 59), (59, 43), (59, 59), (31, 43), (31, 59)]:
-        a[y:y + 2, x:x + 2] = 0.95; a[y + 2, x:x + 3] = 0.15; a[y:y + 3, x + 2] = 0.2
-    a[48:56, 10:54:4] = 0.12; a[48:56, 11:55:4] = 0.75
-    rust = fbm(n, 4, 28)
-    T["wall_metal"] = pack(a, np.where(rust > 0.6, BROWN, STEEL))
-    a, _ = blocks(n, [(x, y, 32, 32) for x in (0, 32) for y in (0, 32)], 31, 0.56, 0.1, 0.13)
-    a += (fbm(n, 8, 35) - 0.5) * 0.4; cracks(a, 39, 4, 22)
-    T["floor_slab"] = pack(a, STONE)
-    a = 0.3 + fbm(n, 4, 41) * 0.6 + (np.random.default_rng(4).random((n, n)) - 0.5) * 0.2
-    peb = fbm(n, 16, 44, 1)
-    a = np.where(peb > 0.7, a + 0.22, a)
-    T["floor_earth"] = pack(a, np.where(fbm(n, 4, 47) > 0.57, MOSS, np.where(peb > 0.7, STONE, BROWN)))
-    # planks between beams
-    a = np.zeros((n, n))
-    for k in range(4):
-        x0 = k * 16
-        g = noise(n, 32, 50 + k)[:, :1].repeat(16, 1) * 0.0 + fbm(n, 4, 55 + k)[::1, (np.arange(16) * 3) % n]
-        a[:, x0:x0 + 16] = 0.36 + 0.25 * g + 0.12 * np.sin(np.arange(16) * 1.7 + k)[None, :] * 0.6
-        a[:, x0] = 0.08; a[:, x0 + 1] += 0.15
-        a[(k * 23) % 64, x0:x0 + 16] = 0.1
-    T["ceil_wood"] = pack(a, BROWN)
-    a, _ = blocks(n, [(0, y, 64, 16) for y in range(0, 64, 16)], 61, 0.5, 0.04, 0.24, 0.1)
-    a += (fbm(n, 16, 62) - 0.5) * 0.25
-    for y in range(0, 64, 16):
-        for x in range(4, 64, 16):
-            a[y + 6:y + 9, x:x + 3] = 0.95; a[y + 9, x:x + 4] = 0.1; a[y + 6:y + 10, x + 3] = 0.15
-    T["trim"] = pack(a, np.where(fbm(n, 8, 66) > 0.56, BROWN, STEEL))
-    R = [(x + (y // 16 % 3) * 9, y, 21 + (x == 42), 16) for y in range(0, 64, 16) for x in (0, 21, 42)]
-    a, _ = blocks(n, R, 71, 0.52, 0.16, 0.14)
-    a += (fbm(n, 8, 72) - 0.5) * 0.5; cracks(a, 73, 7, 14)
-    T["crypt_wall"] = pack(a, np.where(fbm(n, 4, 74) + (np.arange(n)[:, None] / n) * 0.0 > 0.5, MOSS, STONE))
-    a, _ = blocks(n, [(0, 0, 32, 32), (32, 0, 16, 32), (48, 0, 16, 32), (0, 32, 16, 32), (16, 32, 48, 32)], 81, 0.45, 0.12, 0.12)
-    a += (fbm(n, 8, 82) - 0.5) * 0.55; cracks(a, 83, 8, 20)
-    T["crypt_floor"] = pack(a, np.where(fbm(n, 4, 84) > 0.55, MOSS, STONE))
-    # lava: dark crust islands over glow
-    c = fbm(n, 4, 91, 4); c = (c - c.min()) / (c.max() - c.min())
-    T["lava"] = pack(np.clip(1.05 - np.abs(c - 0.5) * 2.6, 0.18, 1), FIRE)
-    c = fbm(128, 4, 101, 5); c = (c - c.min()) / (c.max() - c.min())
-    T["sky"] = pack(np.clip(0.16 + c ** 2 * 0.62, 0.15, 1), ARC)
-    # rune slab: glowing glyph cut into stone
-    a, _ = blocks(n, [(0, 0, 64, 64)], 111, 0.55, 0.0, 0.2)
-    a += (fbm(n, 8, 112) - 0.5) * 0.35
-    ramp = np.full((n, n), STONE)
-    yy, xx = np.mgrid[0:n, 0:n] - 31.5
-    rr = np.hypot(xx, yy); th = np.arctan2(yy, xx)
-    glyph = (np.abs(rr - 24) < 1.5) | (np.abs(rr - 17) < 0.9) | ((rr < 24) & (np.abs(np.sin(th * 2.5 + 0.785)) < 0.09)) | (np.abs(rr - 7) < 1.2)
-    edge = (np.abs(rr - 24) < 2.6) | (np.abs(rr - 7) < 2.2)
-    a[edge] = 0.2; ramp[glyph] = FIRE; a[glyph] = 0.62 + 0.2 * fbm(n, 8, 113)[glyph]
-    T["rune"] = pack(a, ramp)
-    x = np.arange(n)
-    a = 0.5 + 0.22 * np.sin(x / 64 * 2 * np.pi * 4)[None, :].repeat(n, 0) + (fbm(n, 8, 121) - 0.5) * 0.35
-    a[0:2] = 0.15; a[2] = 0.85; a[32] = 0.2; a[33] = 0.8
-    T["pillar"] = pack(cracks(a, 122, 5, 16), STONE)
-    a, _ = blocks(n, [(x, y, 32, 8) for x in (0, 32) for y in range(0, 64, 8)], 131, 0.56, 0.06, 0.16, 0.2)
-    a += (fbm(n, 16, 132) - 0.5) * 0.3
-    T["step"] = pack(a, STONE)
-    return T
 
 
 # ---------------------------------------------------------------- skins ----
@@ -331,12 +201,13 @@ def main():
         from PIL import Image
         pal = np.array([[c >> 16, c >> 8 & 255, c & 255] for c in PAL], np.uint8)
         lit = lambda a: (a >> 5) * 8 + np.minimum(7, ((a & 31) / 31 * 6.9 + np.tile(np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16, (32, 32))[:a.shape[0], :a.shape[1]]).astype(int))
-        img = np.zeros((64 * 5 + 40, 128 * 8, 3), np.uint8); x = y = 0
+        img = np.zeros((900, 128 * 8, 3), np.uint8); x = y = 0; tall = 0
         for a, f in [(v, lit) for v in list(T.values()) + list(S.values())] + [(v, lambda q: q) for v in B.values()]:
             if x + a.shape[1] > img.shape[1]:
-                x = 0; y += 66
-            h = min(a.shape[0], 64)
-            img[y:y + h, x:x + a.shape[1]] = pal[f(a)[:h]]; x += a.shape[1] + 2
+                x = 0; y += tall + 2; tall = 0
+            h = a.shape[0]; tall = max(tall, h)
+            img[y:y + h, x:x + a.shape[1]] = pal[f(a)]; x += a.shape[1] + 2
+        img = img[:y + tall]
         Image.fromarray(img).resize((img.shape[1] * 2, img.shape[0] * 2), 0).save(sys.argv[sys.argv.index("--sheet") + 1])
 
 

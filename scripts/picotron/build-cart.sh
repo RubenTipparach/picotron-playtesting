@@ -108,6 +108,8 @@ SIZE="$(wc -c < "$OUT_DIR/index.html" | tr -d ' ')"
 if grep -q "<title>" "$OUT_DIR/index.html"; then
   sed -i "s#<title>[^<]*</title>#<title>${GAME_TITLE}</title>#" "$OUT_DIR/index.html" || true
 fi
+# Picotron 0.3.0e's page crashes at boot on carts over ~500 KB; see the script
+log "$(python3 -I "$ROOT/tools/picotron/patch_export.py" "$OUT_DIR/index.html")" || die "patch_export failed"
 # optional gallery thumbnail: carts/<name>.png next to the cart folder
 PREVIEW="$(dirname "$CART_DIR")/$CART_NAME.png"
 if [[ -f "$PREVIEW" ]]; then cp "$PREVIEW" "$OUT_DIR/preview.png"; fi

@@ -8,11 +8,13 @@ qbsp + light + vis for the Quake Lab cart. Parsing, CSG, outside fill, polygon
 BSP and PVS are tools/fps-lab/map2bsp.py's; what differs is everything the
 real-time lighting needs:
 
-  * surfaces are chopped on a 256u grid aligned to the texture, so one surface
-    is at most 128x128 texels: cheap enough to relight in a frame
+  * faces are chopped where their own texture coordinates cross a multiple of
+    128, whatever way the texture lies on them: one surface is at most 128x128
+    texels (cheap enough to relight in a frame) and never leaves one tile
   * light is baked per light STYLE (steady, torch flicker, lava pulse...), one
     shadowed layer each, summed at runtime with the styles' current
-    brightness: flickering torches keep correct shadows
+    brightness: flickering torches keep correct shadows. bake.py does it: soft
+    shadows, one bounce, ambient occlusion
   * each surface stores where its light samples are in the world, so the cart
     can add moving lights to them
   * every 64u cell lists the static lights that reach a body standing in it
@@ -29,44 +31,49 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, "..", "fps-lab"))
+sys.path.insert(0, HERE)
 import map2bsp as mb                                                 # noqa: E402
+import bake                                                          # noqa: E402
 
-TEXTURES = ["wall_brick", "wall_stone", "wall_metal", "floor_slab", "floor_earth", "ceil_wood", "trim",
-            "crypt_wall", "crypt_floor", "lava", "sky", "rune", "pillar", "step"]     # = gen_art.py's order
 TURB = ("lava", "sky")
-TEX, LUX, CHUNK = 64, 8, 256           # texture size, texels per light sample, surface grid (units)
+TEX, LUX = 128, 8                      # texture tile (64 ones repeat in it), texels per light sample
+STYLE_MEAN = {4: 0.6, 5: 0.68}         # average brightness of the styles in light.lua (others: 0.88)
 UNIT = 8.4 * 16 / 235.0                # brightness -> 1/16ths of a shade (LIGHT_GAIN in light.lua)
 
 
-def chop(poly, n):
-    """split an axial face on the CHUNK grid of its two tangent axes"""
-    ax = int(np.argmax(np.abs(n)))
-    if abs(n[ax]) < 0.999:
-        return [poly]
-    out = [poly]
-    for k in range(3):
-        if k == ax:
-            continue
-        pn = np.zeros(3); pn[k] = 1
+def chop(poly, n, ti):
+    """split a face where u or v crosses a multiple of TEX -> [(poly, tile)]"""
+    s, so, t, to = mb.tex_axes(n, ti)
+    out = [(poly, ())]
+    for ax, off in ((s, so), (t, to)):
+        L = np.linalg.norm(ax)
         nxt = []
-        for p in out:
-            lo, hi = min(q[k] for q in p), max(q[k] for q in p)
+        for p, id_ in out:
+            c = [np.dot(q, ax) + off for q in p]
+            g0, g1 = int(math.floor(min(c) / TEX + 1e-3)), int(math.ceil(max(c) / TEX - 1e-3))
             rest = p
-            for g in range(int(lo // CHUNK) + 1, int(math.ceil(hi / CHUNK))):
-                f, b = mb.split(rest, pn, g * CHUNK)[:2] if not isinstance(mb.split(rest, pn, g * CHUNK)[0], str) else (None, rest)
+            for g in range(g0 + 1, g1):
+                r = mb.split(rest, ax / L, (g * TEX - off) / L)
+                f, b = r if not isinstance(r[0], str) else (None, rest)
                 if b is not None:
-                    nxt.append(b)
+                    nxt.append((b, id_ + (g - 1,)))
                 rest = f
                 if rest is None:
                     break
             if rest is not None:
-                nxt.append(rest)
+                nxt.append((rest, id_ + (g1 - 1,)))
         out = nxt
     return out
 
 
+def tex_key(n, ti):
+    """equal for faces of one plane whose textures line up"""
+    s, so, t, to = mb.tex_axes(n, ti)
+    return tuple(np.round(np.concatenate([s, t, [so % TEX, to % TEX]]), 3) % TEX)
+
+
 class Surf:
-    def __init__(self, pc, n, d, name, ti, lights, ambient, vox):
+    def __init__(self, pc, n, d, name, ti):
         s, so, t, to = mb.tex_axes(n, ti)
         uv = np.array([(np.dot(q, s) + so, np.dot(q, t) + to) for q in pc])
         # origin snapped to 4 texels so the 1/2 and 1/4 mips line up with it
@@ -83,26 +90,20 @@ class Surf:
         self.du = world(self.u0 + LUX, self.v0) - self.org
         self.dv = world(self.u0, self.v0 + LUX) - self.org
         self.layers = {}
-        if self.turb:
-            return
         I, J = np.meshgrid(np.arange(self.lw), np.arange(self.lh))
         # keep samples inside the face (a hair in from its edges), so walls
         # next to it don't black them out
         lo, hi = uv.min(axis=0) + 0.6, uv.max(axis=0) - 0.6
         U = np.clip(self.u0 + I.ravel() * LUX, lo[0], max(lo[0], hi[0]))
         V = np.clip(self.v0 + J.ravel() * LUX, lo[1], max(lo[1], hi[1]))
-        P = (M @ np.stack([U - so, V - to, np.full(U.size, d)])).T + n * 2.5
-        for (st, ls) in lights.items():
-            b = mb.light_points(P, n, ls, ambient if st == 0 else 0.0, vox)
-            b = np.clip(np.round(b * UNIT), 0, 255).astype(np.uint8)
-            if st == 0 or b.max() > 2:
-                self.layers[st] = b.tobytes().hex()
+        self.P = (M @ np.stack([U - so, V - to, np.full(U.size, d)])).T + n * 1.0
 
 
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "carts", "quake-lab.map")
     dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "carts", "quake-lab.p64", "level.lua")
     t0 = time.time()
+    TEXTURES = []                                        # in the order the map uses them
     ents = mb.parse_map(src)
     mb.ANGLED = ents[0]["props"].get("_angled", "0") == "1"
     ambient = float(ents[0]["props"].get("_ambient", 14))
@@ -130,20 +131,25 @@ def main():
 
     groups = {}
     for poly, n, d, name, ti in faces:
-        for pc in chop(poly, n):
-            c = mb.centroid(pc)
-            ax = int(np.argmax(np.abs(n)))
-            chunk = tuple(int(c[k] // CHUNK) for k in range(3) if k != ax) if abs(n[ax]) > 0.999 else ()
-            key = (tuple(np.round(n, 4)), round(d, 2), name, chunk)
+        for pc, tile in chop(poly, n, ti):
+            key = (tuple(np.round(n, 4)), round(d, 2), name, tex_key(n, ti), tile)
             groups.setdefault(key, []).append((pc, n, d, name, ti))
     polys, surfs = [], []
     for g in groups.values():
         _, n, d, name, ti = g[0]
-        for pc in mb.rect_merge(g, CHUNK):
-            surfs.append(Surf(pc, n, d, name, ti, by_style, ambient, vox))
+        for pc in mb.rect_merge(g, 512):
+            surfs.append(Surf(pc, n, d, name, ti))
             polys.append(mb.Poly(pc, n, d, name, len(surfs) - 1, 1))
+    lit = [s for s in surfs if not s.turb]
+    lava = [s.P for s in surfs if s.name == "lava"]
+    B, ambient = bake.bake(brushes, [(s.P, s.n, s.lw, s.lh) for s in lit], np.concatenate(lava) if lava else [], by_style, ambient, UNIT, STYLE_MEAN)
+    for s, b in zip(lit, B):
+        s.layers = {st: v.hex() for st, v in b.items()}
     lum = sum(s.lw * s.lh * len(s.layers) for s in surfs)
     print(f"{len(surfs)} surfaces, {sum(s.lw * s.lh for s in surfs if not s.turb)} luxels, {lum} layered ({time.time() - t0:.0f}s)")
+    TEXTURES += sorted({s.name for s in surfs})
+    big = max(max(s.u0 % TEX + (s.lw - 1) * LUX, s.v0 % TEX + (s.lh - 1) * LUX) for s in lit)
+    assert big <= TEX + LUX, f"surface leaves its texture tile ({big})"
     root = mb.build_bsp(polys)
 
     out_polys, out_nodes, pbox = [], [], []
